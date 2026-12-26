@@ -76,7 +76,7 @@
 typedef struct {
   char title[96];
   ItemList items;
-  int col, wide, label, hidden, closing;
+  int col, wide, label, hidden, closing, live;
   float hk;
   double closeAt;
   Tween off, a;
@@ -216,7 +216,7 @@ static double colAt;
 static Board *cur(void) {
   return SCR == SCR_HOME ? &boards[0] : SCR == SCR_DISC ? &boards[discBoard] : SCR == SCR_COL ? &boards[2] : NULL;
 }
-/* Live TV uses Home navigation. Only the programme guide handles separate input. */
+/* Live TV uses Home navigation. Channel cards share movement, lift, hit testing and row transitions. */
 static int live_tv(const Board *b) {
   return b->kind == 1 && b->dtype == 5 && !form_touch();
 }
@@ -279,16 +279,18 @@ int board_focus_pos(int *row, int *col, int *nrows) {
   return SCR == SCR_HOME;
 }
 static float card_w(const Row *r) {
-  return r->wide ? RW_W : RC_W;
+  return r->live ? LIVE_TILE : r->wide ? RW_W : RC_W;
 }
 static float card_h(const Row *r) {
-  return r->wide ? RW_H : RC_H;
+  return r->live ? LIVE_TILE : r->wide ? RW_H : RC_H;
 }
 static float row_h(const Row *r) {
+  if (r->live)
+    return LIVE_ROW;
   return (18 + text_line_height(31) + 26 + card_h(r) + 34 + r->extra) * (r->closing ? r->hk : 1);
 } /* (a row closing: its height goes as the ones under it move up) */
 static float step_of(const Row *r) {
-  return card_w(r) + RGAP + (r->rank ? RANK_W : 0);
+  return card_w(r) + (r->live ? 24 : RGAP) + (r->rank ? RANK_W : 0);
 }
 /* a row that pages ends, at SEEALL_AT titles at most, in a See All card (one place past its items: no Item, so the
    hero, the details and the hold menu never see it); the whole catalog is on the grid it opens */
@@ -506,6 +508,7 @@ static Row *row_add(Board *b, const char *title, int wide, int label) {
   memset(r, 0, sizeof *r);
   prep_free(r);
   snprintf(r->title, sizeof r->title, "%s", title);
+  r->live = live_tv(b);
   r->wide = wide;
   r->label = label;
   r->hidden = 1;
@@ -1076,7 +1079,8 @@ void board_kinds_stale(void) {
 }
 /* a Shows / Movies board whose page has changed (or just become ready) since it was built */
 static int kind_stale(const Board *b) {
-  return kindb(b) && (b->libVer != lib_version() || (b->recsVer != recs_version() && (b->fy || fy_ok(b))) ||
+  /* Let the viewer finish with the star before changing the rows under the details. */
+  return kindb(b) && ((b->libVer != lib_version() && !(live_tv(b) && livelist_visible())) || (b->recsVer != recs_version() && (b->fy || fy_ok(b))) ||
                       (b->animeLibVer != lib_anime_version() && app_anime_on()) ||
                       ((b->dtype == 1 || b->dtype == 2 || b->dtype == 5) && b->kindsSeen != kindsAsk));
 }
@@ -1433,6 +1437,8 @@ static void build_catalog_rows(Board *b, int disc, int keep) {
     ani_rows(b);
     nd = 0;
   } else if (live) {
+    if (live_tv(b))
+      livelist_reset();
     live_favourites(b);
     int room = MAXROWS - b->n;
     nd = sb_live_defs(defs, room < CATDEFS ? room : CATDEFS);
@@ -1744,7 +1750,7 @@ static void feat_go(Board *b, int step) {
 static int first_cards(Board *b, int count);
 static int first_visible_row(Board *b, int from, int dir) {
   for (int i = from; i >= 0 && i < b->n; i += dir)
-    if (!b->rows[i].hidden && !b->rows[i].closing)
+    if (!b->rows[i].hidden && !b->rows[i].closing && (!live_tv(b) || livelist_included(i)))
       return i;
   return -1;
 }
@@ -1910,8 +1916,6 @@ static void hero_view(Board *b, HeroView *v) {
            L && L->name && L->name[0] && !(L->logo && L->logo[0]) && strcmp(L->name, it->name) ? L->name : "");
   snprintf(v->metaLine, sizeof v->metaLine, "%s", it->metaLine);
   snprintf(v->desc, sizeof v->desc, "%s", L && L->overview && L->overview[0] ? L->overview : it->description);
-  if (live_tv(b) && card_is_channel(it))
-    livelist_summary(it, v->metaLine, sizeof v->metaLine, v->desc, sizeof v->desc);
   unsigned h = 2166136261u;
   const char *parts[6] = { v->logo, v->wait ? "W" : "T", v->logo[0] ? "" : v->name, v->metaName, v->metaLine, v->desc };
   for (int i = 0; i < 6; i++) {
@@ -3033,6 +3037,10 @@ static int board_key(Board *b, int k) {
     if (livelist_active())
       return livelist_key(k);
     const Item *it = focused_of(b);
+    if (it && k == K_UP && first_visible_row(b, b->rowIdx - 1, -1) < 0)
+      return livelist_categories();
+    if (it && k == K_OK)
+      return livelist_details();
     if (it && (k == K_BLUE || k == K_PLAY || k == K_PLAYPAUSE)) {
       if (k == K_BLUE)
         livelist_guide(it);
@@ -3266,8 +3274,10 @@ void board_live_go(int row, int col) {
   b->rowIdx = row;
   r->col = col;
   kind_ask(b, row); /* (the rows around it are asked on the next frame: rows_window) */
-  if (along)
+  if (along) {
+    slide_row(r);
     row_more(b, row);
+  }
   if (moved)
     hero_soon(b, 300);
 }
@@ -3285,7 +3295,10 @@ static const Item *focused_cur(void) {
   return b && !(live_tv(b) && livelist_active()) ? focused_of(b) : NULL;
 }
 static void open_disc(const Item *it) {
-  app_open_item(it);
+  if (live_tv(&boards[discBoard]))
+    livelist_details();
+  else
+    app_open_item(it);
 }
 /* the pointer on a card: the highlight moves there, the row follows as for the arrows */
 static void card_focus(int r, int c) {
@@ -3466,7 +3479,7 @@ static void board_tick(float dt) {
     return;
   if (b->kind == 1 && b->dtype == 4)
     ani_tick(b);
-  if (live_tv(b) && livelist_visible())
+  if (live_tv(b))
     livelist_tick(dt);
   if (b->n && b->rows[b->rowIdx].hidden &&
       (kindb(b) || (b->kind == 0 && b->rows[b->rowIdx].lazyHome && b->rows[b->rowIdx].resolved))) {
@@ -3657,12 +3670,28 @@ static void board_tick(float dt) {
       }
     }
   } /* (Home's billboard waits while frames run late) */
-  if (b->heroPending && app_now() >= b->heroAt) {
-    b->heroPending = 0;
-    hero_apply(b);
+  if (live_tv(b)) {
+    bg_set(NULL, 0, NULL);
+    if (b->heroPending && app_now() >= b->heroAt) {
+      b->heroPending = 0;
+      /* Only request schedules after navigation settles. */
+      for (int i = b->rowIdx, n = 0; i >= 0 && i < b->n && n < 2; i = first_visible_row(b, i + 1, 1), n++) {
+        Row *r = &b->rows[i];
+        for (int c = r->col; c < r->items.n && c < r->col + 7; c++) {
+          const Item *it = &r->items.items[c];
+          if (!iptv_is_id(it->id) && !sb_meta_cached(it->type, it->id))
+            meta_ask(b, i, c);
+        }
+      }
+    }
+  } else {
+    if (b->heroPending && app_now() >= b->heroAt) {
+      b->heroPending = 0;
+      hero_apply(b);
+    }
+    hero_tick(b, dt);
+    logos_ahead(b, 0);
   }
-  hero_tick(b, dt);
-  logos_ahead(b, 0);
   /* the rows above the focused one scroll out of the way and fade as they go (0.14 s); only the focused row and
      the next one are shown, a row coming into view fades in (0.28 s) */
   int fo = focusOn(b), vi = fo ? b->rowIdx : first_visible_row(b, 0, 1);
@@ -3671,7 +3700,7 @@ static void board_tick(float dt) {
   float y = 0;
   if (fo)
     for (int i = 0; i < b->rowIdx; i++)
-      if (!b->rows[i].hidden)
+      if (!b->rows[i].hidden && (!live_tv(b) || livelist_included(i)))
         y += row_h(&b->rows[i]);
 #if SB_PRECISE_POINTER_NAV
   if (b->pointerBrowse)
@@ -4337,6 +4366,33 @@ static void row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
   gfx_offset_push(nudge_x(&r->nudge), nudge_y(&r->nudge) + rx);
   if (ta < 1)
     gfx_opacity_push(ta);
+  if (r->live) {
+    text_draw(T(r->title), rtl ? SB_W - 48 : 48, y + 8, 28, 650, WHITE_A(246), 0, SB_W - 96,
+              rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+    float step = step_of(r), cy = y + 62;
+    for (int i = (int)(r->off.v / step); i < r->items.n; i++) {
+      float x = 48 + i * step - r->off.v;
+      if (x > SB_W - 60)
+        break;
+      if (rtl)
+        x = SB_W - x - LIVE_TILE;
+      int on = active && i == r->col && !livelist_active();
+      float hold = on ? app_hold_progress() : 0;
+      unsigned long long key = lift_key(r, i);
+      card_hit(x, cy, LIVE_TILE, LIVE_TILE, ri, i);
+      float k = lift_begin_z(key, on, hold, x, cy, LIVE_TILE, LIVE_TILE, 14, .04f);
+      livelist_tile(&r->items.items[i], x, cy);
+      if (hold > 0)
+        hold_trace_draw(x, cy, LIVE_TILE, LIVE_TILE, 14, ease_apply(EASE_IN_OUT, hold));
+      else if (k > .001f)
+        gfx_ring_out(x, cy, LIVE_TILE, LIVE_TILE, 14, 4, WHITE_A((int)(250 * k)));
+      lift_end(key, x, cy, LIVE_TILE, LIVE_TILE, 14);
+    }
+    if (ta < 1)
+      gfx_opacity_pop();
+    gfx_offset_pop();
+    return;
+  }
   text_draw(T(r->title), rtl ? SB_W - 52 : 52, y + 18, 31, 600, RGB(0xe9, 0xe9, 0xee), 0, SB_W - 104,
             rtl ? ALIGN_RIGHT : ALIGN_LEFT);
   if (ta < 1)
@@ -4636,22 +4692,24 @@ static void board_draw(void) {
     return;
   img_focus_row(b->rowIdx);
   fill_screen_ref();
-  if (live_tv(b) && livelist_visible()) {
+  if (live_tv(b)) {
     livelist_draw();
-    return;
-  }
+    if (livelist_visible())
+      return;
+  } else {
 #if SB_PRECISE_POINTER_NAV
-  if (b->pointerBrowse) {
-    if (home_rows_start(b) > CINE_TOP) {
-      gfx_clip_push(0, CINE_TOP, SB_W, SB_H - CINE_TOP);
-      gfx_offset_push(0, b->hostY.v);
-      hero_draw(b);
-      gfx_offset_pop();
-      gfx_clip_pop();
-    }
-  } else
+    if (b->pointerBrowse) {
+      if (home_rows_start(b) > CINE_TOP) {
+        gfx_clip_push(0, CINE_TOP, SB_W, SB_H - CINE_TOP);
+        gfx_offset_push(0, b->hostY.v);
+        hero_draw(b);
+        gfx_offset_pop();
+        gfx_clip_pop();
+      }
+    } else
 #endif
-    hero_draw(b);
+      hero_draw(b);
+  }
   {
     const ColFolder *tf =
         focusOn(b) ? tile_cur(b) : NULL; /* a tile in focus: its logo, or its name, where a title's would be */
@@ -4707,7 +4765,7 @@ static void board_draw(void) {
     if (live_nothing(b))
       text_draw(T("No live channels"), SB_W / 2, SB_H / 2, 36, 700, WHITE_A(230), 0, SB_W - 96, ALIGN_CENTER);
   }
-  float top = lay0(b) ? b->topY.v : ROWS_TOP;
+  float top = live_tv(b) ? LIVE_TOP : lay0(b) ? b->topY.v : ROWS_TOP;
   float clipTop = top;
   float sy = spotk(b) ? b->spotY.v : 0, ra0 = spotk(b) ? b->rowsA.v : 1;
   int browse = 0, anchor = b->rowIdx;
@@ -4726,7 +4784,7 @@ static void board_draw(void) {
   int vis = 0;
   for (int i = 0; i < b->n; i++) {
     Row *r = &b->rows[i];
-    if (r->hidden)
+    if (r->hidden || (r->live && !livelist_included(i)))
       continue;
     float h = row_h(r);
     /* a tab switch: each row in view rises 28 px and fades in, 50 ms after the one above (0.32 s each, the glide's
@@ -4747,7 +4805,7 @@ static void board_draw(void) {
       row_draw(b, r, i, y, abs(i - anchor) <= 3, browse ? rk : ra0 * rk * r->a.v);
       if (rdy > 0.01f)
         gfx_offset_pop();
-    } else if (abs(i - anchor) <= 3) {
+    } else if (!r->live && abs(i - anchor) <= 3) {
       int c0 = (int)(r->off.v / step_of(r));
       if (abs(i - b->rowIdx) <= 2)
         row_prefetch(r, 2, c0 - 1, c0 + 7);
@@ -5009,13 +5067,13 @@ static int board_origin(float *x, float *y) {
     col = r->col;
   if (col > col_last(r))
     return 0;
-  float cy = (lay0(b) ? b->topY.v : ROWS_TOP) + b->hostY.v + (spotk(b) ? b->spotY.v : 0);
+  float cy = (live_tv(b) ? LIVE_TOP : lay0(b) ? b->topY.v : ROWS_TOP) + b->hostY.v + (spotk(b) ? b->spotY.v : 0);
 #if SB_PRECISE_POINTER_NAV
   if (b->pointerBrowse)
     cy = home_rows_start(b);
 #endif
   for (int i = 0; i < row; i++)
-    if (!b->rows[i].hidden)
+    if (!b->rows[i].hidden && (!r->live || livelist_included(i)))
       cy += row_h(&b->rows[i]);
   RowLay L;
   row_lay(b, r, row, &L);
@@ -5023,7 +5081,7 @@ static int board_origin(float *x, float *y) {
   if (app_rtl())
     cx = SB_W - cx - cw;
   *x = cx + cw / 2;
-  *y = cy + 18 + text_line_height(31) + 26 + ch / 2;
+  *y = cy + (r->live ? 62 : 18 + text_line_height(31) + 26) + ch / 2;
   return 1;
 }
 /* the library or the addon list changed under the board on screen: its rows reload where they stand, the

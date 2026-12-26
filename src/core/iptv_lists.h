@@ -65,6 +65,7 @@ int iptv_programme(const char *id, int group, int pos, int offset, char *out, si
 int iptv_guide_set(const char *id, const char *url);
 /* a channel's shows from its playlist's guide that end after from, in order (the Live TV list and its guide); 0 when
    the playlist has no guide or none for it. The titles point into the guide: copy them before the next frame */
+void iptv_channel_source(const char *id, char *out, size_t cap);
 int iptv_channel_shows(const char *channelId, time_t from, IptvShow *out, int max);
 
 /* ---- Live TV ---- */

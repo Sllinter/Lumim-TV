@@ -9,5 +9,13 @@
   "None of your Live TV addons can search channels": "Nenhum addon de TV em direto consegue pesquisar canais",
   "Add to favourites": "Adicionar aos favoritos",
   "Remove from favourites": "Remover dos favoritos",
-  "Categories": "Categorias"
+  "Categories": "Categorias",
+  "On now": "Agora",
+  "Later": "Mais tarde",
+  "Watch live": "Ver em direto",
+  "In favourites": "Nos favoritos",
+  "Starts at {time}": "Começa às {time}",
+  "Currently airing on this channel.": "Em exibição neste canal.",
+  "Next scheduled programme.": "Próximo programa.",
+  "Upcoming on this channel.": "Mais tarde neste canal."
 }

@@ -624,6 +624,17 @@ int iptv_programme(const char *id, int group, int pos, int offset, char *out, si
     return 0;
   return iptv_show_at(L->guide, iptv_tvg_id(&L->data, row[pos]), time(NULL), offset, out, cap);
 }
+void iptv_channel_source(const char *id, char *out, size_t cap) {
+  char lid[IPTV_LIST_ID_LEN + 1];
+  PL *L = iptv_id_list(id, lid) ? find(lid) : NULL;
+  if (!L || locked(L) || !L->loaded)
+    return;
+  int i = iptv_find(&L->data, id);
+  if (i >= 0) {
+    const char *group = iptv_group(&L->data, i);
+    snprintf(out, cap, "%s%s%s", group, *group ? " · " : "", L->name);
+  }
+}
 int iptv_channel_shows(const char *channelId, time_t from, IptvShow *out, int max) {
   char lid[IPTV_LIST_ID_LEN + 1];
   PL *L = iptv_id_list(channelId, lid) ? find(lid) : NULL;

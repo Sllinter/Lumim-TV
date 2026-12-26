@@ -118,13 +118,18 @@ static void hhmm(time_t t, char *out, size_t cap) {
 
 /* ---- the state ---- */
 static struct {
-  int pane; /* 2 while the guide owns the focus */
+  int pane; /* 0 categories, 1 Home rows, 2 guide, 3 channel details */
+  int filter, chip, action, previous, dirty;
+  Tween detail, chips, reveal;
+  int lastCol;
+  char source[192];
+  unsigned sourceGen;
   int row; /* the category the list was laid out for (a new one: its list starts in place) */
   Tween chTop, guideK;
   int show; /* the guide: the focused show of the focused channel */
   time_t start; /* when that show starts: a channel's shows are listed anew every minute, without the ones over */
   time_t at, from; /* the guide: the time the focus keeps going up and down; the start of the hours shown */
-} L = { .pane = 1, .row = -1 };
+} L = { .pane = 1, .row = -1, .filter = -1 };
 static float chH = 116; /* a category's and a channel's row: their lines of text, taller at a larger size */
 static float line_h(int px, float least) {
   float h = text_line_height(px);
@@ -201,10 +206,10 @@ void livelist_open(const Item *it) {
     app_open_item(it);
 }
 int livelist_active(void) {
-  return L.pane == 2;
+  return L.pane != 1;
 }
 int livelist_visible(void) {
-  return livelist_active() || L.guideK.v > .001f;
+  return L.pane >= 2 || L.guideK.v > .001f || L.detail.v > .001f;
 }
 
 /* ---- the guide's focus ---- */
@@ -238,6 +243,7 @@ void livelist_guide(const Item *it) {
   if (!it)
     return;
   cats_make();
+  L.previous = L.pane;
   L.pane = 2;
   L.at = now;
   L.from = guide_base(now);
@@ -247,7 +253,7 @@ void livelist_guide(const Item *it) {
   tween_to(&L.guideK, 1, 0.22f, EASE_CSS_EASE);
 }
 static void guide_close(void) {
-  L.pane = 1;
+  L.pane = L.previous == 3 ? 3 : 1;
   tween_to(&L.guideK, 0, 0.18f, EASE_CSS_EASE);
 }
 
@@ -255,6 +261,91 @@ static void guide_close(void) {
 static int focus_row(LiveRow *r, int *row, int *col) {
   board_live_focus(row, col);
   return cat_pos(*row) >= 0 && board_live_row(*row, r);
+}
+
+void livelist_reset(void) {
+  memset(&L, 0, sizeof L);
+  L.filter = L.row = -1;
+  L.pane = 1;
+  tween_set(&L.reveal, 1);
+}
+int livelist_included(int row) {
+  return L.filter < 0 || row == L.filter;
+}
+int livelist_categories(void) {
+  cats_make();
+  L.chip = cat_pos(L.filter) + 1;
+  L.pane = 0;
+  return 1;
+}
+int livelist_details(void) {
+  L.pane = 3;
+  L.action = 0;
+  tween_to(&L.detail, 1, .22f, EASE_WEB);
+  return 1;
+}
+static void select_category(int row, int unused) {
+  (void)unused;
+  if (!ncat)
+    return;
+  topnav_leave();
+  L.pane = 1;
+  L.filter = row;
+  board_live_go(row < 0 ? cats[0] : row, -1);
+}
+static void detail_back(int a, int b) {
+  (void)a;
+  (void)b;
+  L.pane = 1;
+  tween_to(&L.detail, 0, .16f, EASE_WEB);
+  if (L.dirty) {
+    L.dirty = 0;
+    app_refresh_boards();
+  }
+}
+static void detail_action(int action, int unused) {
+  (void)unused;
+  LiveRow r;
+  int row, col;
+  if (!focus_row(&r, &row, &col) || col < 0 || col >= r.n)
+    return;
+  const Item *it = &r.items[col];
+  L.action = action;
+  if (action == 0)
+    livelist_open(it);
+  else if (action == 1) {
+    Item copy = *it;
+    sound_play(SND_TOGGLE);
+    L.dirty = 1;
+    lib_toggle(&copy);
+  } else
+    livelist_guide(it);
+}
+static int page_key(int k, const Item *it) {
+  if (L.pane == 0) {
+    if (k == K_UP || k == K_BACK) {
+      L.pane = 1;
+      if (k == K_UP)
+        topnav_focus();
+    } else if (k == K_DOWN || k == K_OK)
+      select_category(L.chip && L.chip <= ncat ? cats[L.chip - 1] : -1, 0);
+    else if (k == K_RIGHT && L.chip < ncat)
+      L.chip++;
+    else if (k == K_LEFT && L.chip > 0)
+      L.chip--;
+    return 1;
+  }
+  if (k == K_OK)
+    detail_action(L.action, 0);
+  else if (k == K_PLAY || k == K_PLAYPAUSE)
+    livelist_open(it);
+  else if (k == K_BACK || k == K_UP || (k == K_LEFT && !L.action))
+    detail_back(0, 0);
+  else if (k == K_BLUE || k == K_DOWN)
+    livelist_guide(it);
+  else if (k == K_LEFT || k == K_RIGHT)
+    L.action = k == K_RIGHT;
+  return 1;
 }
 
 int livelist_key(int k) {
@@ -265,12 +356,12 @@ int livelist_key(int k) {
   int row, col, has = focus_row(&r, &row, &col), n = has ? r.n : 0;
   const Item *it = col < n ? &r.items[col] : NULL;
   time_t now = time(NULL);
+  if (L.pane == 0 || L.pane == 3)
+    return page_key(k, it);
   if (k == K_CH_UP || k == K_CH_DOWN) { /* the next or previous channel, as the player switches */
     if (!n)
       return 0;
     board_live_go(row, ((col + (k == K_CH_UP ? 1 : -1)) % n + n) % n);
-    if (L.pane == 0)
-      L.pane = 1;
     return 1;
   }
   if (k == K_PLAY || k == K_PLAYPAUSE) {
@@ -392,23 +483,216 @@ static float hint(float x, float y, int key, const char *label, HitFn act) {
   return key_hint(x, y, key, label, WHITE_A(200), 0);
 #endif
 }
-void livelist_summary(const Item *it, char *meta, size_t mc, char *desc, size_t dc) {
+static void title_parts(const char *t, char *name, size_t ncap, const char **from) {
+  const char *dot = strstr(t, " \xc2\xb7 ");
+  size_t n = dot ? (size_t)(dot - t) : strlen(t);
+  snprintf(name, ncap, "%.*s", (int)n, t);
+  *from = dot ? dot + 4 : "";
+}
+static void progress_bar(float x, float y, float w, float h, const Show *s, time_t now, uint32_t track, uint32_t fill) {
+  float k = (float)(now - s->start) / (float)(s->stop - s->start);
+  k = k < 0 ? 0 : k > 1 ? 1 : k;
+  gfx_rrect(x, y, w, h, h / 2, track);
+  if (k > 0)
+    gfx_rrect(x, y, w * k < h ? h : w * k, h, h / 2, fill);
+}
+static uint32_t tint(const Item *it) {
+  Palette p;
+  const char *url = *it->logo ? it->logo : it->poster;
+  if (img_palette(url, 400, 240, 1, &p) == 1) {
+    Swatch sw = p.vibrant.ok ? p.vibrant : p.light;
+    if (sw.ok && sw.s > .15f)
+      return hsl2rgb(sw.h, .58f, .31f);
+  }
+  return RGB(84,84,94);
+}
+static void art(const Item *it, float x, float y, float w, float h, int left, float opacity) {
+  const char *url = it->logo[0] ? it->logo : it->poster;
+  float ratio = 0;
+  GLuint tex = *url ? img_get(url, 400, 240, &ratio) : 0;
+  if (!tex || ratio <= 0) {
+    if (!left && w < 300 && h > 112 && (!*url || img_failed(url)))
+      text_draw(it->name, x+w/2, y+h/2-16, 26, 800, WHITE_A((int)(180*opacity)), 0, w, ALIGN_CENTER);
+    return;
+  }
+  float dw = w, dh = w/ratio;
+  if (dh > h)
+    dw = h*ratio, dh = h;
+  gfx_image(tex, left ? x : x+(w-dw)/2, y+(h-dh)/2, dw, dh, 0,
+            WHITE_A((int)(255*opacity*gfx_tex_fade(tex))), 0, 0, 1, 1);
+}
+static void plate(const Item *it, float x, float y, float size) {
+  gfx_rrect_v(x, y, size, size, 14, RGB(39,39,44), RGB(17,17,20));
+  gfx_glow_round(x-size*.48f, y-size*.58f, size*1.96f, size*1.74f,
+                 col_alpha(tint(it), .82f), x, y, size, size, 14);
+}
+void livelist_tile(const Item *it, float x, float y) {
   time_t now = time(NULL);
-  const Shows *e = shows_of(it, now);
-  const Show *s = on_now(e, now);
-  snprintf(meta, mc, "%s  \xc2\xb7  %s", T("Live TV"), it->name);
-  if (s || e->n) {
-    char line[256] = "";
-    if (s)
-      snprintf(line, sizeof line, "%s", T1("On now: {name}", "name", s->title));
-    if (e->n > !!s) {
-      size_t n = strlen(line);
-      snprintf(line+n, sizeof line-n, "%s%s", n ? "\n" : "", T1("Up next: {name}", "name", e->s[!!s].title));
-    }
-    snprintf(desc, dc, "%s", line);
+  const Show *s = on_now(shows_of(it, now), now);
+  plate(it, x, y, LIVE_TILE);
+  gfx_rect(x, y+150, 236, 65, BLACK_A(42));
+  gfx_rrect_v(x, y+201, 236, 35, 14, BLACK_A(0), BLACK_A(48));
+  art(it, x+26, y+16, 184, 118, 0, 1);
+  if (lib_has(it->id))
+    icon_draw("g_star", x+207, y+10, 17, WHITE_A(170));
+  text_draw(it->name, x+12, y+(s ? 155 : 166), 21, 700, WHITE_A(250), 0, 212, ALIGN_LEFT);
+  if (s) {
+    text_draw(s->title, x+12, y+182, 18, 450, WHITE_A(204), 0, 212, ALIGN_LEFT);
+    progress_bar(x+12, y+215, 212, 4, s, now, WHITE_A(40), WHITE_A(226));
   }
 }
-/* the guide: the hours across, the channels in view down, each show a box as long as it runs */
+static void categories(void) {
+  float y = LIVE_TOP-33;
+  text_draw(T("Categories"), 48, y-text_line_height(23)/2, 23, 600, WHITE_A(234), 0, 280, ALIGN_LEFT);
+  float left = 70+text_width(T("Categories"), 23, 600, 0);
+  float x = left, end = SB_W-48;
+  int selected = L.pane == 0 ? L.chip : cat_pos(L.filter)+1;
+  gfx_clip_push(left-10, y-32, end-left+20, 64);
+  for (int i = 0; i <= ncat; i++) {
+    LiveRow r;
+    int row = i ? cats[i-1] : -1;
+    if (i && !board_live_row(row, &r))
+      continue;
+    char name[128];
+    const char *from;
+    title_parts(i ? T(r.title) : T("All"), name, sizeof name, &from);
+    float w = text_width(name, 21, 550, 0)+48;
+    if (w > 320)
+      w = 320;
+    if (i == selected) {
+      float to = L.chips.to;
+      if (x-to < left)
+        to = x-left;
+      if (x+w-to > end)
+        to = x+w-end;
+      tween_to(&L.chips, to, .18f, EASE_ROW);
+    }
+    float px = x-L.chips.v;
+    if (px+w > left && px < end) {
+      int lit = row == L.filter;
+      gfx_rrect(px, y-22, w, 44, 22, WHITE_A(lit ? 240 : 23));
+      if (i == selected && L.pane == 0)
+        gfx_ring_out(px-4, y-26, w+8, 52, 26, 3, WHITE_A(245));
+      text_draw(name, px+w/2, y-text_line_height(21)/2, 21, 550, lit ? BLACK_A(228) : WHITE_A(240), 0, w-24, ALIGN_CENTER);
+      hit_act(px, y-22, w, 44, select_category, row, 0);
+    }
+    x += w+12;
+  }
+  gfx_clip_pop();
+}
+static void schedule(const Shows *e, const Show *s, time_t now) {
+  char a[20], b[20], line[128];
+  hhmm(now, a, sizeof a);
+  snprintf(line, sizeof line, "%s · %s", T("Today"), a);
+  text_draw(T("Programme guide"), 48, 630, 32, 700, WHITE_A(250), 0, 960, ALIGN_LEFT);
+  text_draw(line, SB_W-48, 637, 22, 450, WHITE_A(176), 0, 680, ALIGN_RIGHT);
+  if (!e->n)
+    text_draw(T("No guide for this channel"), 48, 720, 26, 500, WHITE_A(170), 0, 1200, ALIGN_LEFT);
+  float w = (SB_W-152)/3;
+  for (int i = 0; i < e->n && i < 3; i++) {
+    const Show *p = &e->s[i];
+    float x = 48+i*(w+28);
+    int on = p == s, next = i == !!s;
+    hhmm(p->start, a, sizeof a);
+    hhmm(p->stop, b, sizeof b);
+    snprintf(line, sizeof line, "%s – %s", a, b);
+    const char *tag = on ? T("On now") : next ? T("Up next") : T("Later");
+    float tw = text_width(tag, 19, 600, 0)+28;
+    gfx_rrect_v(x, 696, w, 300, 14, RGB(35,35,39), RGB(26,26,29));
+    if (on)
+      gfx_ring(x, 696, w, 300, 14, 1.5f, WHITE_A(45));
+    gfx_rrect(x+26, 722, tw, 36, 18, on ? RGB(222,57,75) : WHITE_A(22));
+    text_draw(tag, x+26+tw/2, 740-text_line_height(19)/2, 19, 600, WHITE_A(240), 0, tw, ALIGN_CENTER);
+    text_draw(line, x+40+tw, 740-text_line_height(21)/2, 21, 550, WHITE_A(202), 0, w-60-tw, ALIGN_LEFT);
+    text_draw_wrapped(p->title, x+26, 772, w-52, 2, 32, 700, WHITE_A(248), 0, ALIGN_LEFT, 41);
+    float caption = text_width(p->title, 32, 700, 0) > w-52 ? 862 : 824;
+    text_draw(on ? T("Currently airing on this channel.") : next ? T("Next scheduled programme.") : T("Upcoming on this channel."),
+              x+26, caption, 23, 450, WHITE_A(185), 0, w-52, ALIGN_LEFT);
+    if (on)
+      progress_bar(x+26, 965, w-52, 6, p, now, WHITE_A(42), WHITE_A(230));
+    else
+      text_draw(T1("Starts at {time}", "time", a), x+26, 941, 21, 450, WHITE_A(172), 0, w-52, ALIGN_LEFT);
+    hit_act(x, 696, w, 300, detail_action, 2, 0);
+  }
+}
+static void details(const Item *it, const Shows *e, const Show *s) {
+  icon_draw("k_left", 46, 116, 24, WHITE_A(220));
+  text_draw(T("Back"), 84, 112, 22, 500, WHITE_A(220), 0, 420, ALIGN_LEFT);
+  hit_act(40, 104, 300, 50, detail_back, 0, 0);
+  float px = SB_W-378;
+  gfx_shadow(px, 150, 330, 330, 16, 42, BLACK_A(100));
+  plate(it, px, 136, 330);
+  art(it, px+46, 201, 238, 200, 0, 1);
+  const char *desc = !iptv_is_id(it->id) ? it->description : "";
+  if (!*desc && !iptv_is_id(it->id))
+    desc = js_str(sb_meta_cached(it->type, it->id), "description", "");
+  if (!*desc && s)
+    desc = T1("On now: {name}", "name", s->title);
+  text_draw(desc, 48, 425, 28, 450, WHITE_A(225), 0, px-100, ALIGN_LEFT);
+  int saved = lib_has(it->id);
+  const char *watch = T("Watch live");
+  float w = text_width(watch, 29, 650, 0)+114;
+  for (int i = 0; i < 2; i++) {
+    float x = i ? 64+w : 48, bw = i ? 76 : w;
+    int lit = i == L.action;
+    uint32_t ink = lit ? BLACK_A(234) : WHITE_A(245);
+    gfx_rrect(x, 488, bw, 76, 38, WHITE_A(lit ? 247 : 35));
+    icon_draw(i ? "g_star" : "play", x+(i ? 22 : 36), 510, 32, ink);
+    if (!i)
+      text_draw(watch, x+82, 526-text_line_height(29)/2, 29, 650, ink, 0, w-98, ALIGN_LEFT);
+    hit_act(x, 488, bw, 76, detail_action, i, 0);
+  }
+  text_draw(saved ? T("In favourites") : T("Add to favourites"), 156+w, 526-text_line_height(24)/2,
+            24, 450, WHITE_A(207), 0, 660, ALIGN_LEFT);
+  schedule(e, s, time(NULL));
+}
+static void channel_page(const LiveRow *r, int col, time_t now) {
+  const Item *it = &r->items[col];
+  const Shows *e = shows_of(it, now);
+  const Show *s = on_now(e, now);
+  int detail = L.detail.v > .001f || L.pane == 3;
+  char line[420], a[20], b[20];
+  gfx_alpha_tex(gfx_radial_tex(), SB_W-1460, -520, 2100, detail ? 1610 : 1060, WHITE_A(detail ? 40 : 26));
+  gfx_opacity_push(detail ? L.detail.v : L.reveal.v);
+  gfx_offset_push(0, detail ? 26*(1-L.detail.v) : 0);
+  art(it, SB_W-(detail ? 925 : 670), detail ? 216 : 142, detail ? 740 : 424, detail ? 364 : 224, 0, detail ? .08f : .42f);
+  art(it, 48, detail ? 164 : 110, detail ? 236 : 220, detail ? 112 : 56, 0, 1);
+  text_draw(it->name, 48, detail ? 286 : 171, detail ? 56 : 36, 750, WHITE_A(252), -.5f, 1050, ALIGN_LEFT);
+  float y = detail ? 368 : 219;
+  gfx_circle(55, y+15, 6, RGB(245,65,81));
+  const char *category = T(r->title);
+  if (*L.source && detail)
+    category = L.source;
+  snprintf(line, sizeof line, "%s  ·  %s", T("Live TV"), category);
+  text_draw(line, 72, y, detail ? 26 : 22, 500, WHITE_A(219), 0, 1080, ALIGN_LEFT);
+  if (detail)
+    details(it, e, s);
+  else {
+    float nextX = 48;
+    if (s) {
+      text_draw(T("On now"), 48, 259, 22, 450, WHITE_A(200), 0, 260, ALIGN_LEFT);
+      text_draw(s->title, 64+text_width(T("On now"),22,450,0), 255, 26, 700, WHITE_A(245), 0, 990, ALIGN_LEFT);
+      hhmm(s->start, a, sizeof a);
+      hhmm(s->stop, b, sizeof b);
+      snprintf(line, sizeof line, "%s – %s", a, b);
+      text_draw(line, 48, 293, 21, 450, WHITE_A(174), 0, 206, ALIGN_LEFT);
+      nextX = 222+text_width(line,21,450,0);
+      progress_bar(nextX-166, 308, 148, 4, s, now, WHITE_A(44), WHITE_A(240));
+    } else if (!e->n)
+      text_draw(T("No guide for this channel"), 48, 259, 23, 450, WHITE_A(185), 0, 990, ALIGN_LEFT);
+    if (e->n > !!s) {
+      const Show *next = &e->s[!!s];
+      hhmm(next->start, a, sizeof a);
+      snprintf(line, sizeof line, "%s · %s", T1("Up next: {name}", "name", next->title), a);
+      text_draw(line, nextX, 293, 21, 450, WHITE_A(185), 0, 790, ALIGN_LEFT);
+    }
+  }
+  gfx_offset_pop();
+  gfx_opacity_pop();
+  if (!detail)
+    categories();
+}
+
 static void guide_draw(int row, int col, const LiveRow *r, float a, time_t now) {
   if (col >= r->n)
     return;
@@ -504,6 +788,8 @@ void livelist_draw(void) {
     app_rtl_hold(1);
     gfx_mirror_push(SB_W / 2); /* right to left: the whole page turned, the words and logos as they are */
   }
+  if (L.guideK.v < .999f && col >= 0 && col < r.n)
+    channel_page(&r, col, now);
   float g = L.guideK.v;
   if (g > 0.001f) {
     gfx_rect(0, 0, SB_W, SB_H, PAGE);
@@ -522,6 +808,8 @@ void livelist_tick(float dt) {
   LiveRow r;
   int row, col;
   board_live_focus(&row, &col);
+  if (L.filter >= 0 && cat_pos(L.filter) < 0)
+    L.filter = -1;
   if (ncat && cat_pos(row) < 0) { /* its category came back empty: the next one that has channels */
     int to = cats[ncat - 1];
     for (int i = 0; i < ncat; i++)
@@ -533,12 +821,27 @@ void livelist_tick(float dt) {
     board_live_focus(&row, &col);
   }
   int has = focus_row(&r, &row, &col), n = has ? r.n : 0;
-  if (L.pane && !n && !(has && r.loading)) {
+  if (!n && !(has && r.loading)) {
+    tween_set(&L.detail, 0);
     if (L.pane == 2)
       guide_close();
-    L.pane = 0;
+    L.pane = 1;
   }
   int fresh = row != L.row;
+  if (fresh || col != L.lastCol) {
+    tween_set(&L.reveal, app_motion_reduced() ? 1 : .45f);
+    tween_to(&L.reveal, 1, .18f, EASE_CSS_EASE);
+  }
+  if (fresh || col != L.lastCol || L.sourceGen != iptv_generation()) {
+    L.source[0] = 0;
+    if (col >= 0 && col < n)
+      iptv_channel_source(r.items[col].id, L.source, sizeof L.source);
+    L.sourceGen = iptv_generation();
+  }
+  L.lastCol = col;
+  tween_tick(&L.reveal, dt);
+  tween_tick(&L.detail, dt);
+  tween_tick(&L.chips, dt);
   L.row = row;
   int nfit = rows_fit(list_top(), chH);
   glide(&L.chTop, scroll_for(fresh ? 0 : L.chTop.to, col, n, nfit), fresh);
