@@ -57,6 +57,9 @@ other User-Agents, and a stream request can carry headers that the addon supplie
   when you have a TMDB key, to TMDB to find a movie collection of that name (a card for it). When
   Search opens, Lumim TV sends IMDb a sample query and loads those addons' descriptions, so the first results come
   faster. If a Collection's sources return nothing, Lumim TV can search your addons for the Collection's name.
+- **Kids profiles.** The age limit and parent PIN hash are stored locally for each account and profile. The app
+  sends candidate title identifiers to TMDB to check regional certificates before showing titles and requesting
+  their posters. The age limit and parent PIN are not sent to TMDB.
 - **Pictures and details** for the titles on screen: TMDB (with your own key, or the one saved in your Nuvio profile;
   Lumim TV has none built in), IMDb, Stremio's image services (`images.metahub.space`, `episodes.metahub.space`),
   Wikidata and Wikipedia (ratings, reviews, cast pictures), AniList, Kitsu and `arm.haglund.dev` (anime), and Tiffara

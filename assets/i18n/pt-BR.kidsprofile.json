@@ -1,0 +1,20 @@
+{
+  "Kids profile": "Infantil",
+  "Maximum age for this profile": "Idade máxima do perfil",
+  "Unrated titles and live channels stay hidden": "Obras sem classificação e canais ao vivo ficam ocultos",
+  "Mark this profile as Kids": "Marcar este perfil como infantil",
+  "Choose a parent PIN. The limit applies every time this profile opens.": "Crie um PIN de responsável. O limite vale sempre que abrir este perfil.",
+  "Set a TMDB key under Keys first. Without it the Kids catalogue is empty.": "Configure a chave do TMDB em Chaves. Sem ela, o catálogo infantil fica vazio.",
+  "Parent PIN for this TV": "PIN do responsável neste aparelho",
+  "Could not save Kids mode. Try again": "Não foi possível salvar o perfil infantil. Tente novamente.",
+  "Parent controls": "Controle dos responsáveis",
+  "Remove Kids restriction": "Desativar perfil infantil",
+  "Use left or right to change the age. Confirm changes with the parent PIN.": "Use ← e → para escolher a idade. Confirme com OK e digite o PIN do responsável.",
+  "Up to age {age}": "Até {age} anos",
+  "Back: parent controls": "Voltar · Controle dos responsáveis",
+  "OK to type, Down to search": "OK para digitar e ↓ para buscar",
+  "A parent needs to set a TMDB key to check ratings.": "Configure a chave do TMDB para verificar as classificações.",
+  "Press OK to search": "Pressione OK para buscar",
+  "Checking ratings…": "Verificando classificações…",
+  "No eligible titles yet": "Nenhuma obra com classificação permitida nesta seção"
+}

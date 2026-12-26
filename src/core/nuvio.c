@@ -958,7 +958,7 @@ void nv_profile_add(const char *name, NvDoneCb cb, void *ud) {
   rpc("sync_pull_profiles", NULL, on_add_pulled, x);
 }
 void nv_profile_select(int index) {
-  if (device_kids_active())
+  if (device_kids_active() && !kids_switch_permitted())
     return;
   int cur = nv_profile_current();
   if (cur == index)

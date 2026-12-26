@@ -123,6 +123,12 @@ int sp_add(const char *name, const char *mainName) {
   cJSON *a = cJSON_CreateArray();
   if (!a)
     return 0;
+  char fresh[160];
+  sp_scope(id, fresh, sizeof fresh);
+  if (!kids_profile_forget(fresh)) {
+    cJSON_Delete(a);
+    return 0;
+  }
   int first = !sp_count();
   if (first)
     cJSON_AddItemToArray(a, row(SP_MAIN, mainName && *mainName ? mainName : "Main"));
@@ -141,7 +147,7 @@ int sp_add(const char *name, const char *mainName) {
 }
 void sp_select(int id) {
   int cur = sp_current();
-  if (!cur || cur == id || !find_row(id) || device_kids_active())
+  if (!cur || cur == id || !find_row(id) || (device_kids_active() && !kids_switch_permitted()))
     return;
   char from[160], to[160];
   int n;
@@ -163,8 +169,13 @@ int sp_remove(int id) {
       cJSON_AddItemToArray(a, cJSON_Duplicate(p, 1));
   char s[160];
   sp_scope(id, s, sizeof s);
+  if (!kids_profile_forget(s)) {
+    cJSON_Delete(a);
+    return 0;
+  }
   store_scope_forget(s);
-  if (cJSON_GetArraySize(a) == 1) { /* only the account's own left: no list at all, as before the first was added */
+  sp_scope(SP_MAIN, s, sizeof s);
+  if (cJSON_GetArraySize(a) == 1 && kids_profile_limit(s) < 0) { /* only the account's own left: no list at all, as before the first was added */
     cJSON_Delete(a);
     store_remove("spProfiles");
     store_remove("spProfile");

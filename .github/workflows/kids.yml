@@ -1,0 +1,16 @@
+name: Kids profile tests
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  profiles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libsdl2-dev
+      - run: bash tests/stprof/run.sh
+        env:
+          SAN: undefined
+          UBSAN_OPTIONS: halt_on_error=1

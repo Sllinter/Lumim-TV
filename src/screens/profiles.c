@@ -1,6 +1,8 @@
 /* "Who's watching?" (see profiles.h). At launch it sits over a Home already built for the last profile, so choosing
    that one again costs one press and nothing else; another profile comes back from this device's kept copy. */
 #include "core/kids.h"
+#include "screens/sheet.h"
+#include "core/a11y.h"
 #include "core/kidslock.h"
 #include "core/stprof.h"
 #include "core/recs.h"
@@ -56,6 +58,7 @@ static struct {
 } P;
 static Screen overlay;
 static void kids_applied(int id);
+static void kids_session_reset(void);
 static void kids_submit(int index, const char *pin, NvDoneCb done, void *ud);
 
 int profiles_is_open(void) {
@@ -64,6 +67,8 @@ int profiles_is_open(void) {
 static void close_now(void) {
   if (!P.open)
     return;
+  if (P.kids == 2)
+    kids_switch_end();
   P.open = 0;
   P.outAt = app_now();
   if (app_overlay == &overlay)
@@ -71,22 +76,35 @@ static void close_now(void) {
 }
 static void leave_for(int index) {
   int mode = P.mode;
+  int switched = P.kids == 2 && index != prof_current() && kids_switch_permitted();
+  int kept = prof_kept(index);
+  if (switched)
+    prof_select(index); /* consume the verified switch before the chooser closes */
   close_now();
+  if (switched && prof_current() != index)
+    return;
+  kids_session_reset();
   if (mode == PF_SIGNIN) {
     login_profile_go(index);
     return;
   }
-  if (index == prof_current())
+  if (!switched && index == prof_current())
     return; /* the one already behind */
-  if (!prof_kept(index)) {
+  if (!kept && !kids_active()) {
     static char arg[32];
     snprintf(arg, sizeof arg, "load:%d", index);
     board_invalidate_all();
     app_go(SCR_LOGIN, arg, 1);
     return;
   } /* first time on this device: the loading screen while it comes down */
-  prof_select(index);
+  if (!switched)
+    prof_select(index);
   board_invalidate_all();
+  if (kids_active()) {
+    btr_release();
+    sync_after_switch();
+    return;
+  }
   topNav.idx = NAV_HOME;
   extern void app_go_tab(Scr s);
   int home = SCR == SCR_HOME;
@@ -116,7 +134,7 @@ static void on_pin(int ok, const char *err, void *ud) {
   P.shakeAt = app_now();
 }
 static int can_add(void) {
-  return prof_can_add();
+  return P.kids != 2 && prof_can_add();
 }
 static void back_out(void) {
   void (*b)(void) = P.back;
@@ -374,7 +392,7 @@ int profile_avatar_draw_r(const char *av, float x, float y, float D, float r) {
     gfx_image(t, x, y, D, D, 0, WHITE_A(255), 0, 0, 1, 1);
   return t != 0;
 } /* (rounded square: the bar and the profile panel, as Netflix's) */
-static void disc(float x, float y, float D, unsigned color, const char *name, const char *av, float foc, int lock) {
+static void disc(float x, float y, float D, unsigned color, const char *name, const char *av, float foc, int lock, int id) {
   float s = 1 + 0.12f * foc, cx = x + D / 2, cy = y + D / 2, r = D * 0.14f; /* rounded as the bar's and the menu's */
   gfx_scale_push(s, s, cx, cy);
   gfx_opacity_push(0.62f + 0.38f * foc); /* the others a step back */
@@ -398,7 +416,17 @@ static void disc(float x, float y, float D, unsigned color, const char *name, co
   int npx = ph ? 15 : 32;
   text_draw(name, cx, ny + 8 * foc, npx, foc > 0.5f ? 600 : 500, WHITE_A(foc > 0.5f ? 255 : 160), 0, D + 40,
             ALIGN_CENTER);
-  if (lock)
+  char scope[160];
+  if (prof_local())
+    sp_scope(id, scope, sizeof scope);
+  else
+    nv_scope(id, scope, sizeof scope);
+  int limit = kids_profile_limit(scope);
+  if (limit >= 0) {
+    char label[128];
+    snprintf(label, sizeof label, "%s · %d%s", T("Kids profile"), limit, lock ? " · PIN" : "");
+    text_draw(label, cx, ny + text_line_height(npx) + 10, ph ? 11 : 22, 600, WHITE_A(222), 0, D+46, ALIGN_CENTER);
+  } else if (lock)
     text_draw(T("PIN"), cx, ny + text_line_height(npx) + 4, ph ? 11 : 22, 600, WHITE_A(150), 1, 0, ALIGN_CENTER);
 }
 static void add_tile(float x, float y, float D, float foc) {
@@ -464,7 +492,7 @@ static void draw(void) {
       float px = SB_W / 2 - rw / 2 + c * (D + G), py = y0 + r * RH;
       (void)W;
       if (real)
-        disc(px, py, D, p.color, p.name, p.avatar, 0, p.pin);
+        disc(px, py, D, p.color, p.name, p.avatar, 0, p.pin, p.index);
       else
         add_tile(px, py, D, 0);
       if (P.open)
@@ -480,7 +508,7 @@ static void draw(void) {
       int real = prof_get(i, &p);
       float px = app_rtl() ? x + W - D - i * (D + G) : x + i * (D + G);
       if (real)
-        disc(px, y, D, p.color, p.name, p.avatar, P.foc[i], p.pin);
+        disc(px, y, D, p.color, p.name, p.avatar, P.foc[i], p.pin, p.index);
       else
         add_tile(px, y, D, P.foc[i]);
       if (P.open)
@@ -650,8 +678,14 @@ static struct {
   KidTitle rows[KIDS_MAX], playing;
   int tab, count, checked, nextToRate, inFlight, shown, index, ready, editing, letter;
   int visible[KIDS_MAX];
+  int menu, age, operation;
+  Tween scroll;
+  FPill tabs, options;
+  double chooserUntil;
   char query[32];
-  unsigned generation, request, sourceVersion;
+  char scope[160];
+  int limit;
+  unsigned generation, request, sourceVersion, language;
 } K = { .index = -1 };
 static const char letters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 <-";
 int kids_active(void) {
@@ -665,31 +699,42 @@ static void kids_reset(void) {
   K.request++;
   K.ready = K.count = K.checked = K.nextToRate = K.inFlight = K.shown = 0;
   K.index = -1;
+  tween_set(&K.scroll, 0);
   memset(&K.playing, 0, sizeof K.playing);
 }
-/* the lock is already saved (kids_submit): the screen follows it */
+static void kids_session_reset(void) {
+  K.menu = K.tab = K.editing = K.letter = 0;
+  K.query[0] = 0;
+  fpill_snap(&K.tabs);
+  fpill_snap(&K.options);
+  kids_reset();
+}
 static void kids_applied(int id) {
   (void)id;
   btr_release();
-  K.tab = K.editing = K.letter = 0;
-  K.query[0] = 0;
-  kids_reset();
-  store_set("kidsLiveSetup", "false");
+  kids_session_reset();
   memset(P.pinFirst, 0, sizeof P.pinFirst);
   memset(P.pin, 0, sizeof P.pin);
-  if (!kids_active())
-    app_go(SCR_HOME, NULL, 1);
+  if (kids_switch_permitted()) {
+    profiles_open(PF_SWITCH);
+    P.kids = 2;
+    K.chooserUntil = app_now() + 60;
+  } else if (!kids_active()) {
+    board_invalidate_all();
+    topNav.idx = NAV_HOME;
+    extern void app_go_tab(Scr s);
+    app_go_tab(SCR_HOME);
+    board_rebuild();
+  }
 }
-/* the Kids pad's submit: the lock changes (and is written to disk) here, and only a saved change reaches the screen.
-   A wrong PIN or a failed write leaves the mode as it was, with the pad open to try again */
 static void kids_submit(int index, const char *pin, NvDoneCb done, void *ud) {
   int result;
-  if (kids_active())
-    result = device_kids_exit(pin);
-  else {
-    int limit = atoi(store_get("kidsAgeSetup", "7")), live = !strcmp(store_get("kidsLiveSetup", "false"), "true");
-    result = limit >= 0 && limit <= 17 ? device_kids_start(index, limit, live, pin) : 0;
-  }
+  if (kids_profile_current())
+    result = kids_profile_manage(K.operation, pin);
+  else if (kids_active())
+    result = device_kids_exit(pin); /* legacy device lock */
+  else
+    result = kids_profile_set(index, K.operation, pin);
   if (result == -2 || (result == 0 && device_kids_exit_wait() > 0)) {
     char m[96];
     int s = device_kids_exit_wait(), min = (s + 59) / 60;
@@ -702,17 +747,18 @@ static void kids_submit(int index, const char *pin, NvDoneCb done, void *ud) {
   }
   done(result == 1, result == -1 ? "Could not save Kids mode. Try again" : NULL, ud);
 }
-void kids_request(void) {
+void kids_request(int age) {
+  K.operation = age;
   int index = prof_current(), leaving = kids_active();
-  if (!index || (!leaving && prof_local() && !current_locked()))
-    return; /* (a Stremio profile's own PIN is the parent's, so it needs one) */
+  if (!index && !leaving)
+    return;
   profiles_open(PF_SWITCH);
   P.pinFor = (NvProfile){ .index = index };
   snprintf(P.pinFor.name, sizeof P.pinFor.name, "%s", T("Parent PIN for this TV"));
   P.kids = 1;
   P.submit = kids_submit;
   P.onPin = kids_applied;
-  P.setPin = !leaving && !prof_local(); /* a Nuvio profile: the parent chooses a PIN for this TV */
+  P.setPin = !leaving; /* a separate parent PIN, never needed to open an unlocked child profile */
   P.pinMode = 1;
   P.pad = 0;
   P.pin[0] = P.pinFirst[0] = 0;
@@ -748,7 +794,9 @@ static void kids_add(const char *type, const char *id, const char *name, const c
     snprintf(t->vid, sizeof t->vid, "%s", *vid ? vid : id);
 }
 static void kids_items(ItemList *l) {
-  for (int i = 0; l && i < l->n; ++i) {
+  /* Reserve room for both films and series even if one source responds first. */
+  int cap = K.tab == KH_HOME ? K.count + KIDS_MAX / 4 : KIDS_MAX;
+  for (int i = 0; l && i < l->n && K.count < cap; ++i) {
     Item *it = &l->items[i];
     kids_add(it->type, it->id, it->name, it->videoId);
   }
@@ -768,7 +816,15 @@ static int kids_local_tab(void) {
 static unsigned kids_source_version(void) {
   return K.tab == KH_RECS ? recs_version() : lib_version();
 }
+static int kids_catalog_current(void) {
+  char scope[160];
+  prof_scope(scope, sizeof scope);
+  return !strcmp(K.scope, scope) && K.limit == device_kids_limit() && K.language == i18n_gen();
+}
 static void kids_load(void) {
+  prof_scope(K.scope, sizeof K.scope);
+  K.limit = device_kids_limit();
+  K.language = i18n_gen();
   K.ready = 1;
   K.sourceVersion = kids_local_tab() ? kids_source_version() : 0;
   ItemList l = {0};
@@ -799,7 +855,7 @@ static void kids_load(void) {
     else if (K.tab == KH_CATALOG)
       n = sb_all_defs(defs, 8);
     else if (K.tab == KH_HOME)
-      n = sb_home_defs(defs, 8);
+      n = sb_family_defs(defs, 8);
     for (int i = 0; i < n; ++i) {
       void *token = (void *)(uintptr_t)K.generation;
       if (K.tab == KH_SEARCH)
@@ -841,12 +897,24 @@ static void kids_rated(const Rating *rating, void *ud) {
 }
 void kids_tick(float dt) {
   if (kids_pad()) {
+    if (P.kids == 2 && app_now() >= K.chooserUntil) {
+      close_now();
+      return;
+    }
     tick(dt);
     return;
   }
+  fpill_tick(&K.tabs, dt);
+  fpill_tick(&K.options, dt);
+  tween_tick(&K.scroll, dt);
   K.playing.id[0] = 0; /* back in the browser: revoke the playback grant */
-  if (K.tab != KH_LIVE && !tmdb_has_key())
+  if (K.tab != KH_LIVE && !tmdb_has_key()) {
+    if (K.ready)
+      kids_reset();
     return;
+  }
+  if (K.ready && !kids_catalog_current())
+    kids_session_reset();
   if (K.ready && kids_local_tab() && K.sourceVersion != kids_source_version())
     kids_reset();
   if (!K.ready)
@@ -872,6 +940,25 @@ void kids_key(int k) {
     return;
   }
   int step = k == K_RIGHT ? 1 : k == K_LEFT ? -1 : 0;
+  if (K.menu) {
+    if (k == K_BACK)
+      K.menu = 0;
+    else if (k == K_DOWN && K.menu < 4)
+      K.menu++;
+    else if (k == K_UP && K.menu > 1)
+      K.menu--;
+    else if (step && K.menu == 2) {
+      K.age += step;
+      K.age = K.age < 0 ? 0 : K.age > 17 ? 17 : K.age;
+    } else if (k == K_OK) {
+      if (K.menu == 4)
+        K.menu = 0;
+      else {
+        kids_request(K.menu == 1 ? KIDS_SWITCH : K.menu == 2 ? K.age : KIDS_REMOVE);
+      }
+    }
+    return;
+  }
   if (K.editing) {
     int n = (int)strlen(letters);
     K.letter = (K.letter + n + step) % n;
@@ -889,19 +976,34 @@ void kids_key(int k) {
         K.query[len + 1] = 0;
       }
     }
-  } else if (step) {
+  } else if (k == K_BACK) {
+    if (!kids_profile_current())
+      kids_request(KIDS_REMOVE);
+    else {
+      K.menu = 1;
+      K.age = device_kids_limit();
+      fpill_snap(&K.options);
+    }
+  } else if (step && K.index < 0) {
     int n = device_kids_live() ? 7 : 6;
     K.tab = (K.tab + n + step) % n;
     kids_reset();
-  } else if (k == K_BACK)
-    kids_request();
-  else if (k == K_UP && K.index >= 0)
-    K.index--;
-  else if (k == K_DOWN && K.index + 1 < K.shown)
-    K.index++;
-  else if (k == K_OK && K.index < 0 && K.tab == KH_SEARCH)
+  } else if (step) {
+    int to = K.index + step;
+    if (to >= 0 && to < K.shown)
+      K.index = to;
+  } else if (k == K_UP && K.index >= 0)
+    K.index = K.index < 6 ? -1 : K.index - 6;
+  else if (k == K_DOWN && K.shown) {
+    if (K.index < 0)
+      K.index = 0;
+    else if ((K.index/6 + 1)*6 < K.shown)
+      K.index = K.index + 6 < K.shown ? K.index + 6 : K.shown - 1;
+  } else if (k == K_OK && K.index < 0 && K.tab == KH_SEARCH)
     K.editing = 1;
-  else if (k == K_OK && K.index >= 0 && K.index < K.shown && (K.tab == KH_LIVE || tmdb_has_key())) {
+  else if (k == K_OK && K.index < 0 && K.shown)
+    K.index = 0;
+  else if (k == K_OK && K.index >= 0 && K.index < K.shown && kids_catalog_current() && (K.tab == KH_LIVE || tmdb_has_key())) {
     K.playing = K.rows[K.visible[K.index]];
     if (!kids_playable(K.playing.type, K.playing.id, K.playing.vid)) {
       K.playing.id[0] = 0;
@@ -910,38 +1012,125 @@ void kids_key(int k) {
     player_choose_restricted(K.playing.type, K.playing.id, K.playing.vid, K.playing.name);
   }
 }
+static void kids_menu_draw(void) {
+  const char *rows[] = {"Switch profile", "Maximum age for this profile", "Remove Kids restriction", "Back"};
+  float x = (SB_W - 900)/2;
+  text_draw(T("Parent controls"), x, 180, 52, 700, WHITE_A(255), 0, 900, ALIGN_LEFT);
+  text_draw(prof_name(), x, 258, 32, 500, WHITE_A(188), 0, 900, ALIGN_LEFT);
+  fpill_to(&K.options, x, 340 + (K.menu-1)*104, 900, 88, app_motion_reduced() ? 0 : GLIDE_DUR);
+  fpill_draw(&K.options, 18, 1);
+  for (int i = 0; i < 4; i++) {
+    float y = 340 + i*104;
+    int focus = i+1 == K.menu;
+    uint32_t ink = focus ? ACC_FG : WHITE_A(236);
+    if (!focus)
+      gfx_rrect(x, y, 900, 88, 18, WHITE_A(18));
+    text_draw(T(rows[i]), x+32, y+44-text_line_height(30)/2, 30, 600, ink, 0, 650, ALIGN_LEFT);
+    if (i == 1) {
+      char age[32];
+      snprintf(age, sizeof age, "‹   %d   ›", K.age);
+      text_draw(age, x+866, y+44-text_line_height(30)/2, 30, 600, ink, 0, 186, ALIGN_RIGHT);
+    }
+    if (focus)
+      a11y_focus(T(rows[i]));
+  }
+  text_draw_wrapped(T("Use left or right to change the age. Confirm changes with the parent PIN."),
+                    x, 784, 900, 2, 26, 450, WHITE_A(180), 0, ALIGN_LEFT, 38);
+}
+static void kids_tabs_draw(void) {
+  int count = device_kids_live() ? 7 : 6;
+  float xs[7], widths[7], x = 64;
+  for (int i = 0; i < count; i++) {
+    xs[i] = x;
+    widths[i] = fminf(text_width(T(kidTabs[i]), 27, 600, 0)+56, (SB_W-218)/count+35);
+    x += widths[i]+16;
+  }
+  float offset = fminf(0, SB_W-64-xs[K.tab]-widths[K.tab]);
+  gfx_offset_push(offset, 0);
+  fpill_to(&K.tabs, xs[K.tab], 139, widths[K.tab], 66, app_motion_reduced() ? 0 : GLIDE_DUR);
+  gfx_opacity_push(K.index < 0 ? 1 : .34f);
+  fpill_draw(&K.tabs, -1, 1);
+  gfx_opacity_pop();
+  for (int i = 0; i < count; i++) {
+    uint32_t ink = i == K.tab && K.index < 0 ? ACC_FG : WHITE_A(232);
+    text_draw(T(kidTabs[i]), xs[i]+widths[i]/2, 172-text_line_height(27)/2, 27, 600, ink, 0,
+              widths[i]-26, ALIGN_CENTER);
+  }
+  gfx_offset_pop();
+  if (K.index < 0)
+    a11y_focus(T(kidTabs[K.tab]));
+}
+static void kids_grid(void) {
+  float w = (SB_W-128-5*28)/6, h = w*1.36f, stride = h+112;
+  int row = K.index < 0 ? 0 : K.index/6;
+  tween_to(&K.scroll, row*stride, app_motion_reduced() ? 0 : .22f, EASE_ROW);
+  gfx_clip_push(0, 230, SB_W, SB_H-230);
+  for (int i = 0; i < K.shown; i++) {
+    KidTitle *t = &K.rows[K.visible[i]];
+    float x = 64+(i%6)*(w+28), y = 268+(i/6)*stride-K.scroll.v;
+    if (y > SB_H+12 || y+stride < 230)
+      continue;
+    int focus = K.index == i;
+    unsigned long long id = lift_key(&K, i);
+    lift_begin(id, focus, 0, x, y, w, h, 18);
+    GLuint tex = 0;
+    if (t->certificate.poster[0]) {
+      char url[212];
+      snprintf(url, sizeof url, "https://image.tmdb.org/t/p/w342%s", t->certificate.poster);
+      tex = img_get_shaped(url, (int)w, (int)h, 18, 1);
+    }
+    if (tex)
+      gfx_image(tex, x, y, w, h, 0, WHITE_A(255), 0, 0, 1, 1);
+    else {
+      gfx_rrect_v(x, y, w, h, 18, RGB(51,56,86), RGB(28,28,36));
+      text_draw_wrapped(t->name, x+16, y+h*.33f, w-32, 3, 30, 650, WHITE_A(235), 0, ALIGN_LEFT, 40);
+    }
+    if (*t->certificate.rating) {
+      gfx_rrect(x+14, y+14, 84, 44, 10, BLACK_A(205));
+      text_draw(t->certificate.rating, x+56, y+36-text_line_height(23)/2, 23, 650, WHITE_A(250), 0, 76, ALIGN_CENTER);
+    }
+    lift_ring(id, x, y, w, h, 18);
+    lift_end(id, x, y, w, h, 18);
+    text_draw(t->name, x, y+h+21, 27, 600, WHITE_A(focus ? 255 : 220), 0, w, ALIGN_LEFT);
+    text_draw(T(!strcmp(t->type,"series") ? "Series" : kids_live(t) ? "Live TV" : "Movie"),
+              x, y+h+58, 23, 450, WHITE_A(155), 0, w, ALIGN_LEFT);
+    if (focus)
+      a11y_focus(t->name);
+  }
+  gfx_clip_pop();
+}
 void kids_draw(void) {
-  gfx_rect(0, 0, SB_W, SB_H, RGB(12, 18, 30));
+  gfx_rect(0, 0, SB_W, SB_H, RGB(17,17,20));
   if (kids_pad()) {
     draw();
     return;
   }
-  char line[256];
-  snprintf(line, sizeof line, "Kids    ·    %s    ·    %d+     /     %s", prof_name(), device_kids_limit(), T("Back: parent PIN"));
-  text_draw(line, 80, 48, 30, 500, WHITE_A(190), 0, SB_W - 160, ALIGN_LEFT);
-  snprintf(line, sizeof line, "‹   %s   ›    %s", T(kidTabs[K.tab]), K.tab == KH_SEARCH ? K.query : "");
-  text_draw(line, 80, 110, 48, 700, WHITE_A(255), 0, SB_W - 160, ALIGN_LEFT);
+  if (K.menu) {
+    kids_menu_draw();
+    return;
+  }
+  char line[256], age[16];
+  snprintf(age, sizeof age, "%d", device_kids_limit());
+  snprintf(line, sizeof line, "%s   ·   %s   ·   %s", prof_name(), T("Kids profile"),
+           T1("Up to age {age}", "age", age));
+  text_draw(line, 72, 48, 35, 650, WHITE_A(245), 0, SB_W-680, ALIGN_LEFT);
+  text_draw(T("Back: parent controls"), SB_W-72, 58, 25, 500, WHITE_A(184), 0, 540, ALIGN_RIGHT);
+  kids_tabs_draw();
   if (K.editing) {
-    snprintf(line, sizeof line, "‹   %c   ›     %s", letters[K.letter], T("OK to type, Down to search"));
-    text_draw(line, 80, 210, 36, 600, WHITE_A(255), 0, SB_W - 160, ALIGN_LEFT);
+    snprintf(line, sizeof line, "%s   ‹   %c   ›", K.query, letters[K.letter]);
+    text_draw(line, 80, 295, 42, 600, WHITE_A(255), 0, SB_W-160, ALIGN_LEFT);
+    text_draw(T("OK to type, Down to search"), 80, 370, 28, 500, WHITE_A(196), 0, SB_W-160, ALIGN_LEFT);
     return;
   }
   if (!tmdb_has_key() && K.tab != KH_LIVE) {
-    text_draw(T("A parent needs to set a TMDB key to check ratings."), 80, 210, 32, 500, WHITE_A(190), 0,
-              SB_W - 160, ALIGN_LEFT);
+    text_draw(T("A parent needs to set a TMDB key to check ratings."), SB_W/2, 460, 32, 500,
+              WHITE_A(210), 0, SB_W-160, ALIGN_CENTER);
     return;
   }
   if (!K.shown)
     text_draw(T(K.tab == KH_SEARCH && !*K.query ? "Press OK to search" :
                 K.checked < K.count ? "Checking ratings…" : "No eligible titles yet"),
-              80, 210, 32, 500, WHITE_A(190), 0, SB_W - 160, ALIGN_LEFT);
-  int first = K.index > 6 ? K.index - 6 : 0;
-  for (int i = first; i < K.shown && i < first + 7; ++i) {
-    KidTitle *t = &K.rows[K.visible[i]];
-    float y = 210 + (i - first) * 104;
-    if (K.index == i)
-      gfx_rrect(64, y - 16, SB_W - 128, 84, 16, RGB(32, 83, 132));
-    text_draw(t->name, 88, y, 34, 600, WHITE_A(255), 0, SB_W - 400, ALIGN_LEFT);
-    text_draw(t->certificate.rating, SB_W - 256, y, 30, 500, WHITE_A(210), 0, 160, ALIGN_LEFT);
-  }
+              SB_W/2, 460, 32, 500, WHITE_A(190), 0, SB_W-160, ALIGN_CENTER);
+  else if (kids_catalog_current())
+    kids_grid();
 }

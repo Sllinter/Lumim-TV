@@ -18,6 +18,10 @@ done
 for phase in lock unlock verify; do
   ASAN_OPTIONS=detect_leaks=0 "$O/stprof" "$O/restart" "$phase" || rc=1
 done
+mkdir -p "$O/child"
+for phase in child-create child-open child-verify; do
+  ASAN_OPTIONS=detect_leaks=0 "$O/stprof" "$O/child" "$phase" || rc=1
+done
 mkdir -p "$O/guess"
 for phase in guess guess-restart guess-end; do
   ASAN_OPTIONS=detect_leaks=0 "$O/stprof" "$O/guess" "$phase" || rc=1

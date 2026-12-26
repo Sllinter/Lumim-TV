@@ -9,19 +9,30 @@
 
 | Plataforma | Arquivo e instalação |
 | --- | --- |
-| LG webOS 3+ | [IPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_arm.ipk) para o modo desenvolvedor ou use o Homebrew Channel |
-| Android TV e Google TV, Android 7+ | [APK universal](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_android.apk) para ARM de 32 ou 64 bits |
-| Android TV com sistema de 64 bits | [APK ARM64](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_android-arm64.apk) |
-| Fire TV com Fire OS 6+ ou TV box de 32 bits | [APK ARMv7](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_android-armv7.apk). Aparelhos com Vega OS não instalam APKs |
-| Samsung Tizen 4+ · experimental | [TPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_tizen-beta.tpk) para o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) em modo desenvolvedor |
-| Apple TV com tvOS 15+ | [IPA](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_tvos.ipa) para assinar com sua conta Apple e instalar por sideload |
-| Windows x64 | [Instalador](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_windows_setup.exe) ou [ZIP portátil](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.18/io.github.sllinter.lumimtv_3.3.18_windows_portable.zip) |
+| LG webOS 3+ | [IPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_arm.ipk) para o modo desenvolvedor ou use o Homebrew Channel |
+| Android TV e Google TV, Android 7+ | [APK universal](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_android.apk) para ARM de 32 ou 64 bits |
+| Android TV com sistema de 64 bits | [APK ARM64](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_android-arm64.apk) |
+| Fire TV com Fire OS 6+ ou TV box de 32 bits | [APK ARMv7](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_android-armv7.apk). Aparelhos com Vega OS não instalam APKs |
+| Samsung Tizen 4+ · experimental | [TPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_tizen-beta.tpk) para o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) em modo desenvolvedor |
+| Apple TV com tvOS 15+ | [IPA](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_tvos.ipa) para assinar com sua conta Apple e instalar por sideload |
+| Windows x64 | [Instalador](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_windows_setup.exe) ou [ZIP portátil](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.19/io.github.sllinter.lumimtv_3.3.19_windows_portable.zip) |
 
 **LG com Homebrew Channel** — adicione o endereço abaixo como repositório nas configurações do Homebrew Channel e procure Lumim TV.
 
 ```text
 https://raw.githubusercontent.com/Sllinter/Lumim-TV/main/webos/apps.json
 ```
+
+## Perfis infantis
+
+1. Abra o perfil da criança. Se a conta Stremio ainda não tiver perfis, crie um em **Configurações → Conta**.
+2. Verifique a chave do TMDB em **Configurações → Chaves**. Sem ela, o catálogo infantil fica vazio.
+3. Em **Configurações → Conta**, escolha a **Idade máxima do perfil** de 0 a 17 anos. Selecione **Marcar este perfil como infantil** e confirme um PIN de responsável de 4 a 8 dígitos.
+4. Dentro do perfil infantil, pressione **Voltar** para trocar de perfil, alterar a idade com **← →** ou desativar a restrição. Confirme a ação com o PIN.
+
+O limite fica salvo por conta e perfil neste aparelho. Configure cada TV separadamente. O PIN do responsável é independente do PIN de entrada. Proteja também a entrada dos perfis adultos se a criança tiver acesso ao seletor na inicialização.
+
+O catálogo usa a classificação regional do TMDB conforme o idioma do app. Em português, considera a classificação brasileira. O limite inclui a idade escolhida. Com 0, aparecem apenas obras livres. Canais ao vivo, obras sem classificação confirmada e classificações conflitantes ficam de fora. As fontes de reprodução continuam sendo as dos seus complementos.
 
 ## TV ao vivo no controle remoto
 

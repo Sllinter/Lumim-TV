@@ -522,8 +522,9 @@ static Setting addonS[MAX_ADDON_ROWS];
 static Setting acctS[1];
 static Setting supS[8];
 static Setting profS[24];
-static const Opt KIDS_AGES[] = {{"0", "0+"}, {"6", "6+"}, {"7", "7+"}, {"10", "10+"},
-                                {"12", "12+"}, {"13", "13+"}, {"14", "14+"}, {"16", "16+"}};
+static const Opt KIDS_AGES[] = {{"0", "0"}, {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"5", "5"},
+                               {"6", "6"}, {"7", "7"}, {"8", "8"}, {"9", "9"}, {"10", "10"}, {"11", "11"},
+                               {"12", "12"}, {"13", "13"}, {"14", "14"}, {"15", "15"}, {"16", "16"}, {"17", "17"}};
 static Opt liveOpts[ADDONS_MAX + 1];
 static char liveIds[ADDONS_MAX][LIVE_ID_MAX + 12], liveNames[ADDONS_MAX][96];
 static Opt heroOpts[SB_PICK_MAX + 1];
@@ -1772,11 +1773,20 @@ static void caps_known(const TvCaps *c, void *ud) {
 static char profKeys[SP_MAX][16];
 static const Opt PROFCOL[] = { { "1E88E5", "Blue" },   { "E53935", "Red" },    { "43A047", "Green" },
                                { "FB8C00", "Orange" }, { "8E24AA", "Purple" }, { "00ACC1", "Teal" } };
-static int kids_options(int n, int nuvio) {
-  set_s(&profS[n++], "kidsAgeSetup", "Kids maximum age", "Only rated titles at or below this age", KIDS_AGES, 8, "7");
-  set_s(&profS[n++], "kidsLiveSetup", "Allow unrated Live TV in Kids", "All channels will be available", OO, 2, "false");
-  set_act(&profS[n++], "__kids", "Start Kids mode",
-          nuvio ? "Choose a parent PIN for this TV. Your Nuvio PIN stays unchanged." : "Use this profile's PIN to start or leave");
+/* The unconfirmed choice is a draft for this profile only. */
+static char kidsDraftScope[160];
+static int kidsDraft = 7;
+static int kids_options(int n) {
+  char scope[160];
+  if (prof_scope(scope, sizeof scope) && strcmp(scope, kidsDraftScope)) {
+    snprintf(kidsDraftScope, sizeof kidsDraftScope, "%s", scope);
+    kidsDraft = 7;
+  }
+  set_s(&profS[n++], "__kidsAge", "Maximum age for this profile", "Unrated titles and live channels stay hidden",
+        KIDS_AGES, 18, "7");
+  set_act(&profS[n++], "__kids", "Mark this profile as Kids",
+          tmdb_has_key() ? "Choose a parent PIN. The limit applies every time this profile opens."
+                         : "Set a TMDB key under Keys first. Without it the Kids catalogue is empty.");
   return n;
 }
 static int prof_opts(void) {
@@ -1802,7 +1812,7 @@ static int prof_opts(void) {
     set_s(&profS[nprof++], "askProfile", "Ask who\xe2\x80\x99s watching at start",
           "Off: straight into the last profile", OO, 2, "true");
     if (prof_current() > 0 && !form_touch())
-      nprof = kids_options(nprof, 1);
+      nprof = kids_options(nprof);
   } else if (sb_signed_in()) { /* Stremio has no profiles of its own: these are kept on this device */
     int np = prof_count(), cur = prof_current();
     if (np < SP_MAX)
@@ -1822,8 +1832,8 @@ static int prof_opts(void) {
       set_act(&profS[nprof++], "__profpin", T(locked ? "Change PIN" : "Set a PIN"),
               T1("For {s}: asked before it opens", "s", prof_name()));
       profS[nprof - 1].raw = 1;
-      if (locked && !form_touch())
-        nprof = kids_options(nprof, 0);
+      if (!form_touch())
+        nprof = kids_options(nprof);
       if (locked)
         set_act(&profS[nprof++], "__profpinoff", "Remove PIN", "");
       for (int i = 0; i < np; i++)
@@ -2135,6 +2145,8 @@ static void build(void) {
   best_caps_probe(caps_known, NULL); /* (the Dolby Vision row, once the TV has said) */
 }
 static const char *cur_val(const Setting *o) {
+  if (!strcmp(o->k, "__kidsAge"))
+    return KIDS_AGES[kidsDraft].v;
   if (!strcmp(o->k, "__profcolor")) { /* the colour of the profile in use: kept with the profile, not in the settings */
     static char c[8];
     NvProfile p;
@@ -2632,6 +2644,13 @@ static void set_val(Setting *o, const char *v, int dir) {
   if (strcmp(store_get(o->k, o->d ? o->d : ""), v)) {
     sound_play(SND_TOGGLE);
   } /* a switch or a choice: its own tone, and the glows feel it */
+  if (!strcmp(o->k, "__kidsAge")) {
+    int age = atoi(v);
+    if (age >= 0 && age <= 17)
+      kidsDraft = age;
+    S.dirty = 1;
+    return;
+  }
   if (!strcmp(o->k, "__profcolor")) {
     prof_color_set(prof_current(), (unsigned)strtoul(v, NULL, 16));
     S.dirty = 1;
@@ -3950,7 +3969,7 @@ static int key(int k) {
       else if (!strcmp(op->k, "__profiles"))
         profiles_open(PF_SWITCH);
       else if (!strcmp(op->k, "__kids"))
-        kids_request();
+        kids_request(kidsDraft);
       else if (!strcmp(op->k, "__profadd"))
         profiles_open_add();
       else if (!strcmp(op->k, "__profrename"))

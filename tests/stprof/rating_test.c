@@ -186,6 +186,22 @@ int main(void) {
   rating_get_local("movie", "x", remember, NULL);
   assert(wikiCalls == 1);
   certificate_table();
+  lang = "pt-BR";
+  const char *codes[] = { "L", "10", "12", "18", "", "NR" };
+  for (int i = 0; i < 6; ++i) {
+    char json[256], id[24];
+    snprintf(id, sizeof id, "tt80%d", i);
+    snprintf(json, sizeof json, "{\"results\":[{\"iso_3166_1\":\"BR\",\"release_dates\":[{\"certification\":\"%s\"}]}]}", codes[i]);
+    response = json;
+    series = 0;
+    rating_get_local("movie", id, remember, NULL);
+    assert(kids_allowed(&last, 10) == (i < 2));
+    assert(kids_allowed(&last, 0) == (i == 0));
+  }
+  series = 1;
+  response = "{\"results\":[{\"iso_3166_1\":\"BR\",\"rating\":\"L\"},{\"iso_3166_1\":\"BR\",\"rating\":\"16\"}]}";
+  rating_get_local("series", "tt806", remember, NULL);
+  assert(!kids_allowed(&last, 10));
   puts("Kids regional certificates passed");
   return 0;
 }

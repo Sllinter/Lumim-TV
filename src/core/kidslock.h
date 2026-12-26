@@ -1,10 +1,17 @@
-/* The TV's Kids lock: one record on this device ("deviceKidsLock"), the same for a Stremio account's profiles and a
-   Nuvio account's. It holds the profile it was set for, the age ceiling, whether Live TV is allowed, and a hash of the
-   parent's PIN, so leaving Kids mode never depends on a profile list that a refresh or a sync can replace. Both changes
-   (starting and leaving) are written to disk before they return: the screen changes mode only when this says 1. */
+/* A persistent child policy belongs to one account and profile on this device.
+   The old device lock wins until its original parent PIN clears it. */
 #ifndef SB_KIDSLOCK_H
 #define SB_KIDSLOCK_H
 
+#define KIDS_SWITCH (-2)
+#define KIDS_REMOVE (-1)
+int kids_profile_limit(const char *scope); /* -1 for a regular profile */
+int kids_profile_set(int index, int age, const char *pin);
+int kids_profile_manage(int age, const char *pin); /* new ceiling, KIDS_SWITCH or KIDS_REMOVE */
+int kids_profile_current(void);
+int kids_profile_forget(const char *scope);
+int kids_switch_permitted(void);
+void kids_switch_end(void);
 int device_kids_active(void); /* the lock is set */
 int device_kids_limit(void); /* its age ceiling, -1 when it is not set */
 int device_kids_live(void); /* the parent allowed Live TV channels */

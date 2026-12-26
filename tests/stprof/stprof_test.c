@@ -60,7 +60,52 @@ int main(int argc, char **argv) {
   const char *dir = argv[1];
   store_init(dir);
   if (argc > 2) {
-    if (!strcmp(argv[2], "nv-lock")) {
+    if (!strcmp(argv[2], "child-create")) {
+      int id = sp_add("Lia", "Parent");
+      sp_select(id);
+      CHECK(kids_profile_set(id, 18, "1234") == 0 && kids_profile_set(id, 7, "123") == 0, "validate setup");
+      CHECK(kids_profile_set(id, 10, "1234") == 1 && !sp_has_pin(id), "parent and entry PINs are independent");
+      CHECK(kids_profile_manage(14, "0000") == 0 && device_kids_limit() == 10, "wrong PIN cannot raise age");
+      CHECK(device_kids_exit("1234") == 0 && !device_kids_live(), "no device exit or live exception");
+      sp_select(SP_MAIN);
+      CHECK(sp_current() == id && !kids_switch_permitted(), "switch needs PIN");
+      CHECK(kids_profile_manage(KIDS_SWITCH, "1234") == 1, "allow switch");
+      sp_select(SP_MAIN);
+      kids_switch_end();
+      CHECK(!device_kids_active() && sp_current() == SP_MAIN, "adult unrestricted");
+      int other = sp_add("Max", "Parent");
+      sp_select(other);
+      CHECK(other == 3 && kids_profile_set(other, 6, "5678") == 1, "independent second profile");
+      CHECK(kids_profile_manage(KIDS_SWITCH, "5678") == 1, "switch back");
+      sp_select(id);
+      kids_switch_end();
+      CHECK(device_kids_limit() == 10, "first age restored");
+      store_flush();
+    } else if (!strcmp(argv[2], "child-open")) {
+      CHECK(device_kids_limit() == 10 && !kids_switch_permitted(), "restart in protected profile");
+      CHECK(!kids_profile_manage(KIDS_REMOVE, "5678"), "other parent PIN refused");
+      CHECK(kids_profile_manage(0, "1234") == 1, "save all-ages only");
+    } else if (!strcmp(argv[2], "child-verify")) {
+      CHECK(device_kids_limit() == 0, "new age persisted");
+      CHECK(kids_profile_manage(KIDS_REMOVE, "1234") == 1 && !device_kids_active(), "unmark one");
+      sp_select(3);
+      CHECK(device_kids_limit() == 6, "second profile still protected");
+      CHECK(kids_profile_manage(KIDS_SWITCH, "5678") == 1, "parent returns");
+      sp_select(SP_MAIN);
+      kids_switch_end();
+      CHECK(sp_remove(3) && sp_add("New", "Parent") == 3, "reuse removed child's slot");
+      sp_select(3);
+      CHECK(!device_kids_active(), "new profile does not inherit child PIN");
+      store_set("acctKind", "nuvio");
+      store_set("nvOwner", "A");
+      store_set("nvProfile", "2");
+      CHECK(kids_profile_set(2, 12, "1234") == 1, "Nuvio policy");
+      store_set("nvOwner", "B");
+      CHECK(!device_kids_active(), "different owner");
+      store_set("nvOwner", "A");
+      store_set_node("nvProfiles", cJSON_CreateArray());
+      CHECK(device_kids_limit() == 12, "Nuvio policy survives profile refresh");
+    } else if (!strcmp(argv[2], "nv-lock")) {
       store_set("acctKind", "nuvio");
       store_set("nvOwner", "household");
       store_set("nvProfile", "2");

@@ -6,7 +6,7 @@
 /* A notice can guess an age from arbitrary text. Admission needs the certificate that rating.c matched for the title's
    country and kind (certified), never a fallback country, a Wikidata answer or a code the country does not use. */
 static inline int kids_allowed(const Rating *r, int limit) {
-  return r && r->certified && limit >= 0 && limit <= 17 && r->certifiedAge <= limit;
+  return r && r->certified && limit >= 0 && limit <= 17 && r->certifiedAge >= 0 && r->certifiedAge <= limit;
 }
 
 static inline int kids_video_allowed(const char *kind, const char *selected, const Rating *certificate,

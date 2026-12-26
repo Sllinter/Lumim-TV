@@ -25,7 +25,7 @@ typedef struct {
 static Kept kept[KEEP];
 static int keptN, keptNext;
 typedef struct {
-  char type[8], id[24], lang[4], cc[4], k[40], title[128];
+  char type[8], id[24], lang[4], cc[4], k[40], title[128], poster[128];
   int local; /* TMDB only: no Wikidata fallback, and a miss is not kept */
   RatingCb cb;
   void *ud;
@@ -52,6 +52,7 @@ static void done(Ask *a, const Rating *r) {
   }
   Rating titled = *r;
   snprintf(titled.title, sizeof titled.title, "%s", a->title);
+  snprintf(titled.poster, sizeof titled.poster, "%s", a->poster);
   keep(a->k, &titled);
   a->cb(&titled, a->ud);
   free(a);
@@ -192,6 +193,10 @@ static void on_tv(int st, const unsigned char *body, size_t len, void *ud) {
   if (x) {
     fill(&r, js_str(x, "rating", ""), js_arr(x, "descriptors"));
     int age = x == c && !strcmp(a->type, "series") ? certificate_age(a->cc, "series", r.rating) : -1;
+    const cJSON *other;
+    cJSON_ArrayForEach(other, js_arr(j, "results"))
+      if (!strcmp(js_str(other, "iso_3166_1", ""), a->cc) && strcmp(js_str(other, "rating", ""), r.rating))
+        age = -1;
     r.certified = age >= 0;
     r.certifiedAge = age >= 0 ? age : 0;
   }
@@ -250,6 +255,9 @@ static void on_find(int st, const unsigned char *body, size_t len, void *ud) {
   unsigned ok = 0;
   const cJSON *match = tv ? tv : mv;
   snprintf(a->title, sizeof a->title, "%s", js_str(match, tv ? "name" : "title", ""));
+  const char *poster = js_str(match, "poster_path", "");
+  if (*poster == '/' && strlen(poster) < sizeof a->poster)
+    snprintf(a->poster, sizeof a->poster, "%s", poster);
   if (tv) {
     snprintf(p, sizeof p, "/tv/%d/content_ratings", (int)js_num(tv, "id", 0));
     ok = tmdb_request(p, on_tv, a);
@@ -296,7 +304,7 @@ static void ask(const char *type, const char *id, RatingCb cb, void *ud, int loc
       return;
     }
   char p[64];
-  snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", a->id);
+  snprintf(p, sizeof p, "/find/%s?external_source=imdb_id&language=%.5s", a->id, i18n_lang());
   if (!tmdb_request(p, on_find, a))
     wiki(a);
 }

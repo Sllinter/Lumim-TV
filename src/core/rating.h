@@ -13,6 +13,7 @@ typedef struct {
      known to use for it: certifiedAge is then its age. A fallback country, Wikidata, an unknown code or more than one
      certificate for the title leave it 0 (rating above stays what a notice can show) */
   int certified, certifiedAge;
+  char poster[128]; /* TMDB poster for the matched title only */
   char title[128]; /* the title as the service that rated it names it (empty when it did not say) */
 } Rating; /* rating "" = none known */
 /* cb on the main thread (straight away when it is known already); ud is handed back as given, so a caller

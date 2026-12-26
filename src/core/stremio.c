@@ -864,6 +864,15 @@ static void kind_genre_row(CatalogDef *out, int *n, int cap, const CatalogDef *h
   snprintf(key, sizeof key, "k_%c_%c%d", type[0], top ? 'r' : 'g', gi);
   kind_push(out, n, cap, home, nh, title, type, top ? "imdbRating" : "top", g, key);
 }
+/* Family rows supply candidates only. Every title still needs a regional certificate. */
+int sb_family_defs(CatalogDef *out, int max) {
+  int n = 0;
+  for (int top = 0; top < 2; top++) {
+    kind_genre_row(out, &n, max, NULL, 0, "movie", "Family", NKG, top);
+    kind_genre_row(out, &n, max, NULL, 0, "series", "Family", NKG, top);
+  }
+  return n;
+}
 /* Shows ("series") or Movies ("movie") of Cinemeta: Trending, New in {year}, Top rated, then a row per genre (Drama,
    Comedy, Action, Crime, Sci-Fi first) with its "Top rated" row four places later. 36 rows, 20 when lowMem. A row whose
    address Home already has is left out */
