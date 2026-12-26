@@ -4,7 +4,7 @@
 import gzip, hashlib, io, json, os, shutil, subprocess, sys, tarfile, tempfile, time
 
 ROOT, BIN, O, OUT = sys.argv[1:5]
-ID = os.environ.get('APPID') or 'io.github.betterstremio.origin'
+ID = os.environ.get('APPID') or 'io.github.sllinter.lumimtv'
 OLD = os.listdir(O + '/data/usr/palm/applications')[0]   # the official package's id: another APPID renames it while staging
 S = tempfile.mkdtemp(prefix='ipkstage-', dir=os.path.expanduser('~'))
 try:
@@ -17,7 +17,7 @@ try:
     VER = open(ROOT + '/VERSION').read().strip()
 
     pi = f'{S}/data/usr/palm/packages/{ID}/packageinfo.json'
-    pj = json.load(open(pi)); pj['version'] = VER
+    pj = json.load(open(pi)); pj['version'] = VER; pj['title'] = 'Lumim TV'; pj['vendor'] = 'Lumim TV'
     if ID != OLD: pj['id'] = pj['app'] = ID
     open(pi, 'w').write(json.dumps(pj, indent=2) + '\n')
 
@@ -34,7 +34,7 @@ try:
     for f in ('icon.png', 'largeIcon.png'):
         shutil.copy(f'{ROOT}/packaging/webos/{f}', f'{A}/{f}')
     info = open(ROOT + '/packaging/webos/appinfo.json', encoding='utf-8').read()
-    info = info.replace('"id": "io.github.betterstremio.origin"', '"id": "%s"' % ID)
+    info = info.replace('"id": "io.github.sllinter.lumimtv"', '"id": "%s"' % ID)
     open(A + '/appinfo.json', 'w', encoding='utf-8', newline='\n').write(info.replace('"version": "0.0.0"', '"version": "%s"' % VER))
     shutil.copy(BIN, A + '/stremioorigin')
     shutil.copy(os.path.join(os.path.dirname(BIN), 'libseekpreview.so'), A + '/libseekpreview.so')
@@ -81,7 +81,7 @@ try:
     os.makedirs(S + '/ctl')
     ctl = open(O + '/ctl/control', encoding='utf-8').read().split('\n')
     open(S + '/ctl/control', 'w', encoding='utf-8', newline='').write('\n'.join(
-        f'Installed-Size: {size}' if l.startswith('Installed-Size:') else f'Version: {VER}' if l.startswith('Version:') else f'Package: {ID}' if l.startswith('Package:') and ID != OLD else l for l in ctl))
+        f'Installed-Size: {size}' if l.startswith('Installed-Size:') else f'Version: {VER}' if l.startswith('Version:') else f'Package: {ID}' if l.startswith('Package:') and ID != OLD else 'Description: Lumim TV' if l.startswith('Description:') else 'Maintainer: Sllinter' if l.startswith('Maintainer:') else l for l in ctl))
     official_order = [renamed(m.name) for m in tarfile.open(O + '/data.tar.gz').getmembers()]
     dtar = tar_gz(S + '/data', official_order); ctar = tar_gz(S + '/ctl', ['control']); now = int(time.time())
 

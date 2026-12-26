@@ -39,7 +39,7 @@
 #include <time.h>
 
 #ifndef SB_APP_ID
-#define SB_APP_ID "io.github.betterstremio.origin"
+#define SB_APP_ID "io.github.sllinter.lumimtv"
 #endif
 
 typedef struct LSHandle LSHandle;

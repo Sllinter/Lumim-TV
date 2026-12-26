@@ -12,7 +12,7 @@ OB="$ORIGIN_BUILD"; SDK="${ANDROID_HOME:-$HOME/android-sdk}"; BA="$BUILD_ROOT/an
 DEV=0; CLEAN=""; for a in "$@"; do case "$a" in --dev) DEV=1;; --clean) CLEAN=--clean;; esac; done
 if [ $DEV = 1 ]; then ABIS="${ABIS:-arm64-v8a armeabi-v7a x86}"; else ABIS="${ABIS:-arm64-v8a armeabi-v7a}"; fi
 VER="${SB_VERSION:-$(cat "$ROOT/VERSION")}"   # SB_VERSION=x.y.z: another version (the updater test builds a newer one)
-APPID=io.github.betterstremio.origin; mkdir -p "$BA"; APPINFO="$BA/appinfo.json"
+APPID=io.github.sllinter.lumimtv; mkdir -p "$BA"; APPINFO="$BA/appinfo.json"
 sed "s/\"version\": \"0.0.0\"/\"version\": \"$VER\"/" "$ROOT/packaging/webos/appinfo.json" > "$APPINFO"
 
 bash "$ROOT/tools/build.sh" android $ABIS $CLEAN
@@ -49,9 +49,7 @@ open(f'{res}/values/ic_launcher_background.xml', 'w').write('<resources><color n
 open(f'{res}/mipmap-anydpi-v26/ic_launcher.xml', 'w').write('<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">'
     '<background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>\n')
 os.makedirs(f'{res}/drawable-xhdpi', exist_ok=True)
-b = Image.new('RGBA', (320, 180), (12, 11, 17, 255))
-logo = Image.open(os.path.join(root, 'assets/logo.png')).convert('RGBA'); k = min(260 / logo.width, 120 / logo.height); logo = logo.resize((max(1, int(logo.width * k)), max(1, int(logo.height * k))), Image.LANCZOS)
-b.alpha_composite(logo, ((320 - logo.width) // 2, (180 - logo.height) // 2)); b.convert('RGB').save(f'{res}/drawable-xhdpi/banner.png')
+Image.open(os.path.join(root, 'packaging/android/banner.png')).save(f'{res}/drawable-xhdpi/banner.png')
 PY
 
 # ---- the signing key (once) ----

@@ -12,7 +12,7 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = '37.0.0'   // keep in sync with the release workflow and apksigner
     defaultConfig {
-        applicationId 'io.github.betterstremio.origin'   // 3.0.0 on (the Java package and namespace stay tv.stremioorigin.app)
+        applicationId 'io.github.sllinter.lumimtv'   // 3.0.0 on (the Java package and namespace stay tv.stremioorigin.app)
         minSdk 24
         targetSdk 36
         versionName appVersion

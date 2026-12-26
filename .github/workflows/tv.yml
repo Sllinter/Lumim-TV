@@ -1,0 +1,80 @@
+name: Lumim TV packages
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [all, android, webos, tizen, tvos]
+        default: all
+permissions:
+  contents: read
+env:
+  APPID: io.github.sllinter.lumimtv
+jobs:
+  tv:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.target == 'all' && '["android","webos","tizen","tvos"]' || format('["{0}"]', inputs.target)) }}
+    runs-on: ${{ matrix.platform == 'tvos' && 'macos-15' || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.platform != 'tvos'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends cmake ninja-build pkg-config unzip python3-pil binutils
+      - if: matrix.platform == 'tizen'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - if: matrix.platform == 'android'
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" "build-tools;37.0.0" "platforms;android-37.2" > /dev/null
+      - if: matrix.platform == 'android'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/abuild/deps
+            ~/abuild/engine
+            ~/.gradle/caches
+          key: android-${{ hashFiles('tools/native-versions.sh','tools/android/*.sh','tools/build-engine.sh','tools/engine/**') }}
+      - if: matrix.platform == 'android'
+        run: |
+          bash tools/android/build-deps.sh
+          for abi in arm64-v8a armeabi-v7a; do
+            test -s "$HOME/abuild/engine/$abi/libsbengine.so" || bash tools/build-engine.sh "android-$abi"
+          done
+      - if: matrix.platform == 'android'
+        run: |
+          for attempt in 1 2 3; do
+            bash tools/android/build-apk.sh && break
+            sleep 12
+          done
+          mkdir -p dist
+          cp build/android/apk/*_android{,-arm64,-armv7}.apk dist/
+      - if: matrix.platform == 'webos'
+        run: |
+          bash tools/ci/setup.sh zig webos-sdk official
+          ENGINE_OUT="$RUNNER_TEMP/libsbengine.so" bash tools/build-engine.sh webos
+          RELEASE=1 ENGINE="$RUNNER_TEMP/libsbengine.so" bash packaging/webos/pack.sh
+      - if: matrix.platform == 'tizen'
+        run: |
+          bash tools/ci/setup.sh zig webos-sdk tizen
+          bash packaging/tizen/pack.sh
+      - if: matrix.platform == 'tvos'
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          bash tools/apple/build-deps.sh tvos
+          bash packaging/tvos/pack.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumim-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
