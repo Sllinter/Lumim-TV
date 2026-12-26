@@ -1247,6 +1247,10 @@ static void bg_apply(void) {
   const char *src = D.bgKeep[0] ? D.bgKeep : NULL;
   if (!src) {
     Item it = meta_item();
+    if (sb_is_channel(&it) && !it.background[0]) {
+      bg_set(NULL, 0, NULL);
+      return;
+    }
     if (!it.background[0] && !it.poster[0])
       return;
     src = sb_bg_mid(&it, u, sizeof u);
@@ -1507,7 +1511,9 @@ static void enter(const void *pp) {
     D.moreUntil = app_now() + 0.7; /* the card's words come in with the page (one motion); without them the synopsis
                                       waits for the details (0.7 s at most) */
     make_btns();
-    if (!D.bgKeep[0] && (D.p.it.background[0] || D.p.it.poster[0])) {
+    if (sb_is_channel(&D.p.it) && !D.p.it.background[0])
+      bg_set(NULL, 0, NULL);
+    else if (!D.bgKeep[0] && (D.p.it.background[0] || D.p.it.poster[0])) {
       char u[512], a[512];
       bg_set(sb_bg_mid(&D.p.it, u, sizeof u), 0, sb_poster_of(&D.p.it, a, sizeof a));
     }

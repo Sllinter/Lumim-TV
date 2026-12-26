@@ -99,10 +99,21 @@ unsigned char *contain_on_plate(const unsigned char *px, int w, int h, int boxw,
     return NULL;
   unsigned char *out = calloc((size_t)boxw * boxh, 4);
   if (out) {
+    /* Decide once on the decode worker, using visible pixels at display size. */
+    size_t bright = 0, visible = 0;
+    for (size_t i = 0; i < (size_t)dw * dh; i++) {
+      const unsigned char *p = in + i * 4;
+      if (p[3] < 96)
+        continue;
+      visible++;
+      if (3 * p[0] + 6 * p[1] + p[2] > 1620)
+        bright++;
+    }
+    int dark = visible && bright * 2 > visible;
     for (long i = 0, n = (long)boxw * (boxh - band); i < n; i++) {
-      out[i * 4] = PLATE_R;
-      out[i * 4 + 1] = PLATE_G;
-      out[i * 4 + 2] = PLATE_B;
+      out[i * 4] = dark ? 42 : PLATE_R;
+      out[i * 4 + 1] = dark ? 43 : PLATE_G;
+      out[i * 4 + 2] = dark ? 50 : PLATE_B;
       out[i * 4 + 3] = 255;
     }
     int ox = (boxw - dw) / 2, oy = (boxh - band - dh) / 2;

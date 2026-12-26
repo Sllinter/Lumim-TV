@@ -410,14 +410,14 @@ static void small_save(const Img *im, const unsigned char *px, int w, int h) {
     ok = stbi_write_png_to_func(wbuf_put, &b, w, h, 4, px, w * 4);
   if (ok && b.n && !b.failed) {
     char key[2400];
-    snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp" : "sm", im->w, im->h, im->url);
+    snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp2" : "sm", im->w, im->h, im->url);
     cache_write(key, b.b, b.n);
   }
   free(b.b);
 }
 static int small_load(Img *im) {
   char key[2400];
-  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp" : "sm", im->w, im->h, im->url);
+  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp2" : "sm", im->w, im->h, im->url);
   size_t len = 0;
   if (im->fit == 3 && (im->focal = focal_read(im->src)) < 0)
     return 0; /* (a crop without its subject's place: made again from the picture) */
@@ -514,7 +514,7 @@ static void etc_write(const Img *im, int fmt, int w, int h, const unsigned char 
   memcpy(b + 24, &corner, 4);
   memcpy(b + ETC_HDR, blocks, sz);
   char key[2400];
-  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "etp" : "etc", im->w, im->h, im->url);
+  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "etp2" : "etc", im->w, im->h, im->url);
   cache_write(key, b, ETC_HDR + sz);
   free(b);
 }
@@ -523,7 +523,7 @@ static int etc_load(Img *im) {
   if (!caps || (im->wantPal && !im->palReady))
     return 0; /* (the colours are made from RGBA: the old way) */
   char key[2400];
-  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "etp" : "etc", im->w, im->h, im->url);
+  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "etp2" : "etc", im->w, im->h, im->url);
   size_t len = 0;
   unsigned char *d = cache_read(key, 14 * 86400, &len);
   if (!d)
@@ -605,7 +605,7 @@ static int loader_busy(void) { /* under mu: something on screen is loading or wa
 static void enc_run(Img *im) {
   int w = im->pw, h = im->ph, caps = gfx_etc_caps();
   char key[2400];
-  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp" : "sm", im->w, im->h, im->url);
+  snprintf(key, sizeof key, "%s:%dx%d:%s", im->fit == FIT_CONTAIN ? "smp2" : "sm", im->w, im->h, im->url);
   size_t len = 0;
   unsigned char *data = cache_read(key, 14 * 86400, &len);
   if (!data)

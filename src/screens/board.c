@@ -216,8 +216,8 @@ static double colAt;
 static Board *cur(void) {
   return SCR == SCR_HOME ? &boards[0] : SCR == SCR_DISC ? &boards[discBoard] : SCR == SCR_COL ? &boards[2] : NULL;
 }
-/* Live TV on a TV or a computer: its rows drawn as shelves (screens/livelist.c); phones keep the rows */
-static int live_list(const Board *b) {
+/* Live TV uses Home navigation. Only the programme guide handles separate input. */
+static int live_tv(const Board *b) {
   return b->kind == 1 && b->dtype == 5 && !form_touch();
 }
 /* Settings > Home layout, on Home and the Shows / Movies tabs */
@@ -237,10 +237,10 @@ static int billed(const Board *b) {
 /* laid out as Home (the billboard, the cinematic rows): Home, and the Shows / Movies tabs in the layouts with a
    billboard; the other Discover board (phones, the classic layout) keeps its own spotlight */
 static int lay0(const Board *b) {
-  return b->kind == 0 || (b->kind == 1 && billed(b));
+  return b->kind == 0 || (b->kind == 1 && (billed(b) || live_tv(b)));
 }
 static int spot1(const Board *b) {
-  return b->kind == 1 && !billed(b) && b->dtype != 3; /* (the Catalogue has no spotlight, in either layout) */
+  return b->kind == 1 && !billed(b) && !live_tv(b) && b->dtype != 3; /* (the Catalogue has no spotlight, in either layout) */
 }
 static int spotk(const Board *b) {
   return spot1(b) || (b->bill && billed(b));
@@ -1766,7 +1766,7 @@ static int live_nothing(const Board *b) {
 static void hero_soon(Board *b, int ms) {
   b->heroAt = app_now() + ms / 1000.0;
   b->heroPending = 1;
-  const Item *it = live_list(b) ? NULL : focused_of(b); /* (a channel's logo gives no colours to the list) */
+  const Item *it = focused_of(b);
   if (it) {
     char pu[512], lu[512];
     accent_tint_fetch(it->id, sb_poster_of(it, pu, sizeof pu), sb_logo_of(it, lu, sizeof lu));
@@ -1910,6 +1910,8 @@ static void hero_view(Board *b, HeroView *v) {
            L && L->name && L->name[0] && !(L->logo && L->logo[0]) && strcmp(L->name, it->name) ? L->name : "");
   snprintf(v->metaLine, sizeof v->metaLine, "%s", it->metaLine);
   snprintf(v->desc, sizeof v->desc, "%s", L && L->overview && L->overview[0] ? L->overview : it->description);
+  if (live_tv(b) && card_is_channel(it))
+    livelist_summary(it, v->metaLine, sizeof v->metaLine, v->desc, sizeof v->desc);
   unsigned h = 2166136261u;
   const char *parts[6] = { v->logo, v->wait ? "W" : "T", v->logo[0] ? "" : v->name, v->metaName, v->metaLine, v->desc };
   for (int i = 0; i < 6; i++) {
@@ -1981,7 +1983,7 @@ static void hero_apply(Board *b) {
   int delay = (app_splash_done && !fast) ? (int)((0.4f - idle) * 1000) : 0;
   if (delay < 0)
     delay = 0;
-  if (b->cine || (b->combo && spotOn(b)))
+  if (b->cine || (b->combo && spotOn(b)) || (live_tv(b) && !it->background[0]))
     bg_set(NULL, 0, NULL);
   else
     bg_set(bgu, delay, pu); /* shown ~0.4 s after the last move (the cinematic Home has none, nor a billboard) */
@@ -2760,7 +2762,9 @@ void board_col_tick(void) {
     int minute = iptvGen - iptvSeen == clock - clockSeen && !form_touch();
     iptvSeen = iptvGen;
     clockSeen = clock;
-    if (!minute) {
+    if (minute)
+      boards[B_LIVE].heroVer++;
+    else {
       boards[B_LIVE].built = 0;
       if (SCR == SCR_DISC && discBoard == B_LIVE)
         board_rebuild();
@@ -2829,7 +2833,7 @@ static void on_page(ItemList *l, int more, void *ud) {
     }
   }
   r->skipAt += l->total;
-  if (!l->total || !add || more == 0 || r->items.n >= (live_list(b) ? LIVE_LIST_MAX : SEEALL_AT))
+  if (!l->total || !add || more == 0 || r->items.n >= (live_tv(b) ? LIVE_LIST_MAX : SEEALL_AT))
     r->more = 0;
   static int slowLog = -1;
   if (slowLog < 0)
@@ -3025,8 +3029,18 @@ static void offline_draw(Board *b, float y) {
 }
 static int board_key(Board *b, int k) {
   b->autoRow = 0;
-  if (live_list(b))
-    return livelist_key(k);
+  if (live_tv(b)) {
+    if (livelist_active())
+      return livelist_key(k);
+    const Item *it = focused_of(b);
+    if (it && (k == K_BLUE || k == K_PLAY || k == K_PLAYPAUSE)) {
+      if (k == K_BLUE)
+        livelist_guide(it);
+      else
+        livelist_open(it);
+      return 1;
+    }
+  }
   if (k == K_CH_UP || k == K_CH_DOWN) { /* on a row of channels: the next or previous one, as the player switches */
     if (spotOn(b) || b->rowIdx < 0 || b->rowIdx >= b->n)
       return 0;
@@ -3171,7 +3185,7 @@ static int board_key(Board *b, int k) {
   if (k == K_RIGHT)
     move_h(b, 1);
   else if (k == K_LEFT) {
-    if (r->col <= 0 && !app_key_held() && (b->kind == 0 || (b->kind == 1 && (b->dtype == 1 || b->dtype == 2))))
+    if (r->col <= 0 && !app_key_held() && (live_tv(b) || b->kind == 0 || (b->kind == 1 && (b->dtype == 1 || b->dtype == 2))))
       topnav_focus(); /* Home, Shows, Movies: past the first card, the menu, from any row (a held Left stops there) */
     else
       move_h(b, -1);
@@ -3231,10 +3245,6 @@ int board_live_row(int i, LiveRow *out) {
   out->loading = r->hasDef && (!r->resolved || r->paging);
   return !r->closing && (r->items.n > 0 || (r->hasDef && !r->resolved));
 }
-int board_live_col(int row) {
-  const Board *b = &boards[B_LIVE];
-  return row >= 0 && row < b->n ? b->rows[row].col : 0;
-}
 void board_live_focus(int *row, int *col) {
   const Board *b = &boards[B_LIVE];
   *row = b->rowIdx;
@@ -3272,14 +3282,10 @@ static int key_disc(int k) {
 }
 static const Item *focused_cur(void) {
   Board *b = cur();
-  return b && !(live_list(b) && livelist_on_category()) ? focused_of(b) : NULL;
+  return b && !(live_tv(b) && livelist_active()) ? focused_of(b) : NULL;
 }
 static void open_disc(const Item *it) {
-  Board *b = cur();
-  if (b && live_list(b))
-    livelist_key(K_OK);
-  else
-    app_open_item(it);
+  app_open_item(it);
 }
 /* the pointer on a card: the highlight moves there, the row follows as for the arrows */
 static void card_focus(int r, int c) {
@@ -3454,30 +3460,16 @@ void board_anime_changed(void) {
   }
   boards[B_CATALOGUE].built = 0;
 }
-/* the Live TV list: no page backdrop; an addon's channels around the focus asked for their details once the remote
-   rests (their videos are its programmes, what the list shows as on now and next). A playlist's come from its guide */
-static void live_ask(Board *b) {
-  bg_set(NULL, 0, NULL);
-  if (b->rowIdx < 0 || b->rowIdx >= b->n)
-    return;
-  const Row *r = &b->rows[b->rowIdx];
-  for (int c = r->col - 1; c <= r->col + 3; c++)
-    if (c >= 0 && c < r->items.n && !iptv_is_id(r->items.items[c].id) &&
-        !sb_meta_cached(r->items.items[c].type, r->items.items[c].id))
-      meta_ask(b, b->rowIdx, c);
-}
 static void board_tick(float dt) {
   Board *b = cur();
   if (!b)
     return;
   if (b->kind == 1 && b->dtype == 4)
     ani_tick(b);
-  int ll = live_list(b);
-  if (ll)
+  if (live_tv(b) && livelist_visible())
     livelist_tick(dt);
   if (b->n && b->rows[b->rowIdx].hidden &&
-      (kindb(b) || (b->kind == 0 && b->rows[b->rowIdx].lazyHome && b->rows[b->rowIdx].resolved)) &&
-      !(ll && b->rows[b->rowIdx].hasDef && !b->rows[b->rowIdx].resolved)) { /* (the list's category on its way stays) */
+      (kindb(b) || (b->kind == 0 && b->rows[b->rowIdx].lazyHome && b->rows[b->rowIdx].resolved))) {
     int first = first_visible_row(b, b->rowIdx + 1, 1);
     if (first < 0)
       first = first_visible_row(b, b->rowIdx - 1, -1);
@@ -3504,8 +3496,7 @@ static void board_tick(float dt) {
     fprintf(stderr, "[tabs] %s first row ready in %.0f ms\n", names[b->dtype], (app_now() - b->tabReadyAt) * 1000);
     b->tabReadyAt = 0;
   }
-  if (!ll)
-    card_open_tick(b, dt);
+  card_open_tick(b, dt);
   timer_tick(&b->fade, dt);
   nudge_tick(&b->nudge, dt);
   { /* For You's ids come in quietly after its page (no version bump, so nothing jumps under the remote): a row asked
@@ -3585,7 +3576,7 @@ static void board_tick(float dt) {
   if (lay0(b)) { /* the focused row's details make room under it; the rows dock under the bar */
     int fo = focusOn(b);
     for (int i = 0; i < b->n; i++)
-      b->rows[i].extra = b->cine && fo && i == b->rowIdx && b->rows[i].items.n && !b->rows[i].wide && !b->rows[i].ntiles
+      b->rows[i].extra = b->cine && fo && i == b->rowIdx && b->rows[i].items.n && (live_tv(b) || !b->rows[i].wide) && !b->rows[i].ntiles
                              ? CINE_DET_H
                              : 0;
     tween_to(&b->topY, b->cine && !spotOn(b) && !(b->bill && topNav.active && !b->rowIdx) ? CINE_TOP : ROWS_TOP, 0.32f,
@@ -3666,13 +3657,6 @@ static void board_tick(float dt) {
       }
     }
   } /* (Home's billboard waits while frames run late) */
-  if (ll) { /* the list has no hero: the details of the channels around the focus, for what is on (live_ask) */
-    if (b->heroPending && app_now() >= b->heroAt) {
-      b->heroPending = 0;
-      live_ask(b);
-    }
-    return;
-  }
   if (b->heroPending && app_now() >= b->heroAt) {
     b->heroPending = 0;
     hero_apply(b);
@@ -4652,7 +4636,7 @@ static void board_draw(void) {
     return;
   img_focus_row(b->rowIdx);
   fill_screen_ref();
-  if (live_list(b)) {
+  if (live_tv(b) && livelist_visible()) {
     livelist_draw();
     return;
   }
@@ -5075,7 +5059,7 @@ void board_refresh_current(void) {
    card that changed says so itself) */
 void board_refresh_quiet(void) {
   Board *b = cur();
-  if (!b || (live_list(b) && b->built && b->libVer == lib_version()))
+  if (!b || (live_tv(b) && b->built && b->libVer == lib_version()))
     return; /* (back from a channel to the list it was picked from: a long category keeps its pages and its place) */
   b->built = 1;
   b->libVer = lib_version();

@@ -37,7 +37,6 @@ typedef struct {
 } LiveRow;
 int board_live_rows(void); /* the rows there are (some may have nothing to show) */
 int board_live_row(int i, LiveRow *out); /* 1 when row i is a category to show: it has channels or is still asked */
-int board_live_col(int row);
 void board_live_focus(int *row, int *col); /* the category and the channel in it with the focus */
 void board_live_go(int row, int col); /* the focus moves there (col -1: its own); the row asked, its next page near its
                                          end */

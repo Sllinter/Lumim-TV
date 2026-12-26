@@ -22,6 +22,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Configure Nuvio client
+        env:
+          CLIENT_CONFIG: ${{ secrets.LUMIM_NUVIO }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/origin-build"
+          printf '%s\n' "$CLIENT_CONFIG" > "$HOME/origin-build/keys.env"
+          python3 tools/sbkeys.py --check "$HOME/origin-build/keys.env" -
       - if: matrix.platform != 'tvos'
         run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends cmake ninja-build pkg-config unzip python3-pil binutils
       - if: matrix.platform == 'tizen'

@@ -7,6 +7,8 @@
 #include "ui/sound.h"
 #include "ui/orbs.h"
 #include "screens/cwmenu.h"
+#include "screens/board.h"
+#include "screens/livelist.h"
 #include <SDL2/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +41,7 @@
 enum {
   A_STREAMS,
   A_PLAY,
+  A_GUIDE,
   A_RESTART,
   A_DETAILS,
   A_WATCHED,
@@ -468,9 +471,16 @@ static void act(int a) {
     menu_close();
     detail_open_streams(it.videoId);
     break;
+  case A_GUIDE:
+    menu_close();
+    livelist_guide(&it);
+    break;
   case A_PLAY:
     menu_close();
-    app_open_item(&it);
+    if (SCR == SCR_DISC && board_is_live() && sb_is_channel(&it))
+      livelist_open(&it);
+    else
+      app_open_item(&it);
     break;
   case A_RESTART:
     menu_close();
@@ -780,6 +790,8 @@ void cwmenu_show(const Item *it) {
     add(A_STREAMS, "play", T("Streams"));
   else if (!it->up)
     add(A_PLAY, "play", T(it->cw ? "Resume" : "Play"));
+  if (SCR == SCR_DISC && board_is_live() && sb_is_channel(it) && !form_touch())
+    add(A_GUIDE, "info", T("Programme guide"));
   Uint32 tm0 = SDL_GetTicks();
   CwInfo ci;
   if (lib_cw_info(it, &ci) && (!it->ep || !strcmp(ci.vid, it->videoId)))
