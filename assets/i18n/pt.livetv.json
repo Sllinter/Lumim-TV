@@ -6,5 +6,8 @@
   "Up next: {name}": "A seguir: {name}",
   "Live TV only": "Só TV em direto",
   "Search channels": "Pesquisar canais",
-  "None of your Live TV addons can search channels": "Nenhum addon de TV em direto consegue pesquisar canais"
+  "None of your Live TV addons can search channels": "Nenhum addon de TV em direto consegue pesquisar canais",
+  "Add to favourites": "Adicionar aos favoritos",
+  "Remove from favourites": "Remover dos favoritos",
+  "Categories": "Categorias"
 }

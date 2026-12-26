@@ -327,12 +327,12 @@ int main(void) {
   CHECK(!strcmp(iptv_order_label(LID, 0, 2), "Chan 5"));
   unsigned genBefore = iptv_generation(), revBefore = iptv_meta_rev();
   iptv_refresh_now();
-  iptv_tick(0);
+  iptv_tick(0, 0);
   CHECK(fetches == 2 && !strncmp(lastFetchUrl, "http://kept.example/", 20)); /* (one at a time, the kept one first) */
   body = playlist(12, 1, 2);
   answer_fetch(200, body);
   free(body);
-  iptv_tick(0);
+  iptv_tick(0, 0);
   CHECK(!strcmp(iptv_order_label(LID, -1, 1), "News"));
   CHECK(!strcmp(iptv_order_label(LID, 0, 0), "Chan 2"));
   CHECK(!strcmp(iptv_order_label(LID, 0, 1), "Chan 8"));
@@ -360,10 +360,10 @@ int main(void) {
 
   /* a fetch that fails, or brings no playlist, keeps the copy that stands in */
   iptv_refresh_now();
-  iptv_tick(0);
+  iptv_tick(0, 0);
   answer_fetch(0, NULL);
   CHECK(iptv_info(0, &in) && in.state == IPTV_NO_ANSWER && in.channels == 12);
-  iptv_tick(0);
+  iptv_tick(0, 0);
   answer_fetch(200, "<html>Account expired</html>");
   CHECK(iptv_info(1, &in) && in.state == IPTV_NOT_A_LIST && in.channels == 50);
   iptv_catalog(defs[3].url, 0, 20, 1, on_items, NULL);
@@ -533,11 +533,11 @@ int main(void) {
   CHECK(iptv_from_phone("other\nN\nhttp://x/y") == 0 && iptv_from_phone(NULL) == 0);
   CHECK(iptv_from_phone("m3u\r\nPhone list\r\nhttp://phone.example/l.m3u\r\n") == 1);
   unsigned pg = iptv_phone_generation();
-  iptv_tick(0);
+  iptv_tick(0, 0);
   CHECK(iptv_phone_generation() == pg + 1 && iptv_count() == 3 && iptv_info(2, &in) && !strcmp(in.name, "Phone list"));
   iptv_remove(in.id);
   CHECK(iptv_from_phone("xtream\nFrom phone\nphone.example:99\nu\np") == 1);
-  iptv_tick(0);
+  iptv_tick(0, 0);
   CHECK(iptv_count() == 3 && iptv_info(2, &in) && !strcmp(in.name, "From phone"));
   CHECK(strstr(lastFetchUrl, "http://phone.example:99/get.php?username=u&password=p&") != NULL);
   /* an Xtream list over 16 MiB: the network gives its start (one byte over), and the first channels are kept and

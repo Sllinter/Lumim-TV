@@ -363,7 +363,7 @@ static const Opt DTSM[] = {
   { "auto", "Auto" }, { "convert", "Convert" }, { "off", "Off" }
 }; /* DTS sound: found out by playing, always converted, or left to the TV */
 static const Opt EXTP[] = {
-  { "origin", "Origin" }, { "other", "Another app" }
+  { "origin", "Lumim TV" }, { "other", "Another app" }
 }; /* who plays a stream (Android): this app, or a video player picked each time */
 static const Opt THDM[] = {
   { "convert", "Convert" }, { "off", "Off" }

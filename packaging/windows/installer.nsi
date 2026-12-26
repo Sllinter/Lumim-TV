@@ -244,7 +244,6 @@ Section "${NAME}"
   System::Call 'kernel32::MoveFileExW(w "$INSTDIR\installed-root.next", w "$INSTDIR\installed-root.txt", i 9) i.r7'
   StrCmp $7 0 install_files_failed
   WriteUninstaller "$INSTDIR\Uninstall.exe"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\tv.stremioorigin.app"   ; the old app id: one entry in Installed apps
   CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\LumimTV.exe"
   IfSilent +2
     CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\LumimTV.exe"

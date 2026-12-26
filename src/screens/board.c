@@ -216,7 +216,7 @@ static double colAt;
 static Board *cur(void) {
   return SCR == SCR_HOME ? &boards[0] : SCR == SCR_DISC ? &boards[discBoard] : SCR == SCR_COL ? &boards[2] : NULL;
 }
-/* Live TV on a TV or a computer: its rows drawn as a channel list (screens/livelist.c); phones keep the rows */
+/* Live TV on a TV or a computer: its rows drawn as shelves (screens/livelist.c); phones keep the rows */
 static int live_list(const Board *b) {
   return b->kind == 1 && b->dtype == 5 && !form_touch();
 }
@@ -2753,7 +2753,7 @@ unsigned board_col_gen(void) {
 }
 void board_col_tick(void) {
   static unsigned iptvSeen, clockSeen;
-  unsigned iptvGen = iptv_tick(player_open()), /* the Live TV playlists: new ones in, due ones fetched again */
+  unsigned iptvGen = iptv_tick(player_open(), SCR == SCR_DISC && discBoard == B_LIVE), /* the Live TV playlists: new ones in, due ones fetched again */
       clock = iptv_clock_generation();
   if (iptvGen != iptvSeen) { /* their channels or the playlists themselves changed: Live TV's rows are made again */
     /* (only the minute: the list reads the guide itself, and a row made again would lose its pages and its place) */

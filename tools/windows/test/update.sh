@@ -7,8 +7,8 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../../.." && pwd)"
 V="$(tr -d '[:space:]' < "$REPO/VERSION")"; IFS=. read -r a b c <<<"$V"; NEXT="$a.$b.$((c + 1))"
-APPID=io.github.betterstremio.origin; T="$(cd "$REPO/.." && pwd)/windows-run/update-test"; PORT=8799
-INST="$LOCALAPPDATA/Programs/Origin"; KEY='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.betterstremio.origin'
+APPID=io.github.sllinter.lumimtv; T="$(cd "$REPO/.." && pwd)/windows-run/update-test"; PORT=8799
+INST="$LOCALAPPDATA/Programs/Lumim TV"; KEY='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.sllinter.lumimtv'
 fails=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fails=$((fails + 1)); }
 [ ! -e "$INST" ] || { echo "Origin is already installed in $INST: this test needs a PC without it"; exit 1; }
 # the real data folder (the user's own sign-in and settings) must come out of this untouched
@@ -19,7 +19,7 @@ rm -rf "$T"; mkdir -p "$T/srv" "$T/data"
 wsl_path() { echo "$1" | sed -E 's#^/([a-z])/#/mnt/\1/#'; }
 cat > "$T/next.sh" <<EOF
 set -e; P=/root/obuild/windows/windows/pkg; D=/root/wbuild/dist
-rm -rf \$P/next; cp -r \$P/Origin \$P/next; sed -i 's/"version": "$V"/"version": "$NEXT"/' \$P/next/appinfo.json
+rm -rf \$P/next; cp -r \$P/LumimTV \$P/next; sed -i 's/"version": "$V"/"version": "$NEXT"/' \$P/next/appinfo.json
 printf 'test payload\n' > \$P/next/next-only.dll
 bash "$(wsl_path "$REPO")/packaging/windows/manifest.sh" \$P/next \$P/next-root.txt \$P/next-root.nsh
 makensis -V1 -DVERSION=$NEXT -DSRC=\$P/next -DMANIFEST=\$P/next-root.txt -DROOT_FILES=\$P/next-root.nsh -DICON=/root/obuild/windows/windows/build/origin.ico -DOUT=$(wsl_path "$T/srv")/${APPID}_${NEXT}_windows_setup.exe $(wsl_path "$REPO")/packaging/windows/installer.nsi
@@ -33,7 +33,7 @@ python -I -m http.server "$PORT" --bind 127.0.0.1 --directory "$(cygpath -w "$T/
 trap 'touch "$T/release-lock"; kill "$SRV" 2>/dev/null' EXIT; sleep 1
 # 2. install this version, silently
 MSYS_NO_PATHCONV=1 "$T/${APPID}_${V}_windows_setup.exe" /S </dev/null >/dev/null 2>&1; sleep 2   # (no pipe of this script handed on: a child holding it kept the caller waiting)   # (MSYS_NO_PATHCONV: Git Bash would turn /S into a path)
-[ -f "$INST/Origin.exe" ] && [ -f "$INST/libsbengine.dll" ] && [ -f "$INST/assets/icon.png" ] && [ -f "$INST/licenses/README.txt" ] && ok "installed into $INST" || bad "installed files"
+[ -f "$INST/LumimTV.exe" ] && [ -f "$INST/libsbengine.dll" ] && [ -f "$INST/assets/icon.png" ] && [ -f "$INST/licenses/README.txt" ] && ok "installed into $INST" || bad "installed files"
 grep -q "\"version\": \"$V\"" "$INST/appinfo.json" && ok "installed version $V" || bad "installed version"
 # Simulate a file listed by the outgoing version and one created independently in the install directory.
 printf 'old payload\n' > "$INST/old-only.dll"
@@ -54,7 +54,7 @@ for i in $(seq 1 50); do [ -f "$T/lock-ready" ] && break; sleep 0.1; done
 [ -f "$T/lock-ready" ] || { bad "could not lock the obsolete payload"; exit 1; }
 printf 'keep this\n' > "$INST/unmanaged.txt"
 reg query "$KEY" //v DisplayVersion 2>/dev/null | grep -q "$V" && ok "listed in Installed apps" || bad "uninstall entry"
-[ -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Origin.lnk" ] && ok "Start menu shortcut" || bad "Start menu shortcut"
+[ -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Lumim TV.lnk" ] && ok "Start menu shortcut" || bad "Start menu shortcut"
 # 3. the installed app updates itself (the environment reaches the reopened app through the installer)
 python -I - "$T/data/state.json" "$REPO/assets/whatsnew.json" <<'PY'
 import json, sys
@@ -62,17 +62,17 @@ wn = json.load(open(sys.argv[2], encoding="utf-8")).get("version", "")
 json.dump({"guideSeen": "1", "whatsNewSeen": wn}, open(sys.argv[1], "w", encoding="utf-8"))
 PY
 export SB_DATA="$(cygpath -m "$T/data")" SB_UPD_GH="http://127.0.0.1:$PORT/releases.json" SB_UPD_AUTOINSTALL=1 SB_SKIP_LOGIN=1 SB_TOPMOST=1 SB_WINDOW=1280x720 SB_MUTE=1 SB_NO_MPV=1
-"$INST/Origin.exe" </dev/null >/dev/null 2> "$T/first.log" &
-# the ids of Origin.exe running from this install path (the app being updated now, then the one setup opens again)
+"$INST/LumimTV.exe" </dev/null >/dev/null 2> "$T/first.log" &
+# the ids of LumimTV.exe running from this install path (the app being updated now, then the one setup opens again)
 origin_ids() {
-  powershell -NoProfile -Command "(Get-Process Origin -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$(cygpath -w "$INST/Origin.exe")' }).Id" | tr -d '\r' | sort
+  powershell -NoProfile -Command "(Get-Process LumimTV -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$(cygpath -w "$INST/LumimTV.exe")' }).Id" | tr -d '\r' | sort
 }
 for i in $(seq 1 20); do sleep 0.5; OLD_IDS="$(origin_ids)"; [ -n "$OLD_IDS" ] && break; done
 for i in $(seq 1 60); do sleep 1; grep -q "\"version\": \"$NEXT\"" "$INST/appinfo.json" 2>/dev/null && break; done
 grep -q "handed to the installer" "$T/first.log" && ok "downloaded, checksum matched, installer started" || bad "update hand-over ($(grep '\[update\]' "$T/first.log" | tail -1))"
 grep -q "\"version\": \"$NEXT\"" "$INST/appinfo.json" && ok "version $NEXT installed over it" || bad "new version installed"
 # appinfo.json shows up while setup is still unpacking; the obsolete files go after that. Setup is finished when it has
-# opened Origin again: an Origin.exe from this path that was not running before (up to 90 s)
+# opened Origin again: an LumimTV.exe from this path that was not running before (up to 90 s)
 RUNNING=""
 for i in $(seq 1 90); do
   RUNNING="$(comm -13 <(printf '%s\n' "$OLD_IDS") <(origin_ids) | head -1)"
@@ -98,6 +98,6 @@ if [ -f "$INST/unmanaged.txt" ]; then
   rmdir "$INST" 2>/dev/null || true
 fi
 reg query "$KEY" >/dev/null 2>&1 && bad "uninstall entry left" || ok "uninstall entry removed"
-[ ! -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Origin.lnk" ] && ok "shortcut removed" || bad "shortcut left"
+[ ! -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Lumim TV.lnk" ] && ok "shortcut removed" || bad "shortcut left"
 [ "$(real_print)" = "$REAL0" ] && ok "the real data folder untouched" || bad "the real data folder changed: $LOCALAPPDATA/$APPID"
 echo "fails: $fails"; [ $fails = 0 ]

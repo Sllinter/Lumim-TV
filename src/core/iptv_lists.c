@@ -1005,10 +1005,10 @@ static void take_phone(void) {
 }
 
 /* ---- every frame ---- */
-unsigned iptv_tick(int busy) {
+unsigned iptv_tick(int busy, int visible) {
   init();
   take_phone();
-  if (!busy && nlists && app_now() > 15 && !fetching()) {
+  if (!busy && nlists && (visible || app_now() > 15) && !fetching()) {
     time_t now = time(NULL);
     static time_t minute;
     for (int i = 0; i < nlists; i++) {

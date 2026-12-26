@@ -1,4 +1,4 @@
-/* Live TV as a list (screens/livelist.h). What is on comes from the playlist's XMLTV guide, or, for an addon's channel,
+/* Live TV as shelves (screens/livelist.h). What is on comes from the playlist's XMLTV guide, or, for an addon's channel,
    from its details' videos (startTime / endTime) once the board has asked for them; a channel with neither shows its
    name alone. Nothing here allocates: the programmes of the channels in view are kept in a small table, made again
    when the minute, the guide or the details change. */
@@ -31,14 +31,6 @@
 #define TOP 136.0f /* under the tab bar */
 #define FOOT 48.0f
 #define CAT_X 48.0f
-#define CAT_W 372.0f
-#define CH_X (CAT_X + CAT_W + 24)
-#define CH_W 788.0f
-#define LOGO_W 144.0f
-#define LOGO_H 81.0f
-#define INFO_X (CH_X + CH_W + 32)
-#define HINT_H 64.0f /* the keys' hints at the foot of the details */
-/* the guide: the channels' column, then the hours; a header with the focused show and the times over them */
 #define G_CH_W 404.0f
 #define G_HEAD 136.0f
 #define G_SPAN (150 * 60) /* two and a half hours across */
@@ -127,14 +119,14 @@ static void hhmm(time_t t, char *out, size_t cap) {
 /* ---- the state ---- */
 static struct {
   int action, first[NCAT], returnPane;
-  int pane; /* 0 the categories, 1 the channels, 2 the guide */
+  int pane; /* 0 the categories, 1 the channels, 2 the guide, 3 channel details */
   int row; /* the category the list was laid out for (a new one: its list starts in place) */
-  Tween catTop, chTop, catHl, guideK;
+  Tween chTop, guideK;
   int show; /* the guide: the focused show of the focused channel */
   time_t start; /* when that show starts: a channel's shows are listed anew every minute, without the ones over */
   time_t at, from; /* the guide: the time the focus keeps going up and down; the start of the hours shown */
 } L = { .pane = 1, .row = -1 };
-static float catH = 80, chH = 116; /* a category's and a channel's row: their lines of text, taller at a larger size */
+static float chH = 116; /* a category's and a channel's row: their lines of text, taller at a larger size */
 static float line_h(int px, float least) {
   float h = text_line_height(px);
   return h > least ? h : least;
@@ -144,7 +136,6 @@ static float line_h(int px, float least) {
 static int cats[NCAT], ncat, mirrored; /* mirrored: right to left, while the page draws (app_rtl answers 0 then) */
 static void cats_make(void) {
   LiveRow r;
-  catH = 8 + line_h(27, 34) + line_h(20, 26) + 12;
   chH = CH_LINE3 + line_h(21, 28) + 8;
   ncat = 0;
   for (int i = 0, n = board_live_rows(); i < n && ncat < NCAT; i++)
@@ -461,7 +452,7 @@ static void logo_draw(const Item *it, float x, float y, float w, float h, float 
   }
   if (k < 1)
     ph_surface(x, y, w, h, rad);
-  gfx_rrect(x, y, w, h, rad, RGBA(244, 244, 246, (int)(255 * k)));
+  gfx_rrect(x, y, w, h, rad, RGBA(94, 99, 114, (int)(255 * k)));
   gfx_image(t, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, 0, WHITE_A((int)(255 * k)), 0, 0, 1, 1);
 }
 static void progress_bar(float x, float y, float w, float h, const Show *s, time_t now, uint32_t track, uint32_t fill) {
@@ -534,8 +525,8 @@ static void detail_back(int a, int b) {
 }
 static void detail_draw(const Item *it, const Shows *e, const Show *s, time_t now) {
   int saved = lib_has(it->id);
-  const char *labels[] = {T("Watch"), saved ? T("Remove from Library") : T("Add to Library"), T("Programme guide")};
-  const char *icons[] = {"play", saved ? "check" : "plus", "k_right"};
+  const char *labels[] = {T("Watch"), saved ? T("Remove from favourites") : T("Add to favourites"), T("Programme guide")};
+  const char *icons[] = {"play", "g_star", "k_right"};
   icon_draw("k_left", 44, 122, 28, WHITE_A(220));
   text_draw(T("Channels"), 84, 120, 23, 600, WHITE_A(220), 0, 420, ALIGN_LEFT);
   hit_act(40, 108, 360, 54, detail_back, 0, 0);
@@ -613,7 +604,7 @@ static void tile_draw(const Item *it, float x, float y, int selected, time_t now
   gfx_rrect_v(x,y,236,236,14,tint(it),RGB(28,28,33));
   art(it,x+18,y+11,200,128,0,1);
   if (lib_has(it->id))
-    icon_draw("star",x+202,y+10,22,WHITE_A(234));
+    icon_draw("g_star",x+202,y+10,22,WHITE_A(234));
   text_draw(it->name,x+14,y+(s ? 150 : 166),21,700,WHITE_A(253),0,208,ALIGN_LEFT);
   if (s) {
     text_draw(s->title,x+14,y+181,17,450,WHITE_A(197),0,208,ALIGN_LEFT);
@@ -630,7 +621,9 @@ static void shelves_draw(int row, int col, const LiveRow *r, float alpha, time_t
   if (L.pane != 3) {
     int ci = cat_pos(row);
     float x = 48;
-    int first = ci > 2 ? ci-2 : 0;
+    text_draw(T("Categories"),x,424-text_line_height(22)/2,22,600,WHITE_A(230),0,230,ALIGN_LEFT);
+    x += text_width(T("Categories"),22,600,0)+24;
+    int first = ci > 1 ? ci-1 : 0;
     for (int i = first; i < ncat && x < SB_W-260; i++) {
       LiveRow rr;
       if (!board_live_row(cats[i],&rr)) continue;
@@ -639,9 +632,9 @@ static void shelves_draw(int row, int col, const LiveRow *r, float alpha, time_t
       title_parts(T(rr.title),name,sizeof name,&from);
       float w = text_width(name,21,550,0)+48;
       if (w > 315) w = 315;
-      if (x+w > SB_W-130-text_width(T("Programme guide"),22,600,0)) break;
+      if (x+w > SB_W-130-text_width(T("Programme guide"),22,600,0) && i > ci) break;
       gfx_rrect(x,400,w,48,24,WHITE_A(i == ci ? 240 : 24));
-      if (i == ci && !L.pane) gfx_ring_out(x,400,w,48,24,4,WHITE_A(180));
+      if (i == ci && !L.pane) gfx_ring_out(x-4,396,w+8,56,28,3,WHITE_A(220));
       text_draw(name,x+w/2,424-text_line_height(21)/2,21,550,i == ci ? BLACK_A(235) : WHITE_A(234),0,w-30,ALIGN_CENTER);
       hit_act(x,400,w,48,cat_click,cats[i],0);
       x += w+12;
@@ -703,7 +696,7 @@ static void guide_draw(int row, int col, const LiveRow *r, float a, time_t now) 
   text_draw(line, CAT_X, TOP - 4 + line_h(36, 50), 23, 500, WHITE_A(160), 0, SB_W - 96 - 520, ALIGN_LEFT);
   float hx = SB_W - 48 - 480, hy = TOP + 24;
   hx += hint(hx, hy, K_OK, T("Watch"), watch_click) + 32;
-  hint(hx, hy, K_BACK, T("Channels"), back_click);
+  hint(hx, hy, K_BACK, L.returnPane == 3 ? T("Back") : T("Channels"), back_click);
   /* the times over the hours, a line down from each */
   float ry = rowsTop - 40;
   for (time_t t = L.from; t <= L.from + G_SPAN - G_STEP; t += G_STEP) {
@@ -811,16 +804,10 @@ void livelist_tick(float dt) {
       guide_close();
     L.pane = 0;
   }
-  int fresh = row != L.row, ci = cat_pos(row);
+  int fresh = row != L.row;
   L.row = row;
-  int cfit = rows_fit(TOP, catH), nfit = rows_fit(list_top(), chH);
-  if (ci >= 0) {
-    glide(&L.catTop, scroll_for(L.catTop.to, ci, ncat, cfit), 0);
-    glide(&L.catHl, (float)ci, 0);
-  }
+  int nfit = rows_fit(list_top(), chH);
   glide(&L.chTop, scroll_for(fresh ? 0 : L.chTop.to, col, n, nfit), fresh);
-  tween_tick(&L.catTop, dt);
-  tween_tick(&L.catHl, dt);
   tween_tick(&L.chTop, dt);
   tween_tick(&L.guideK, dt);
   if (L.pane == 2 && n && col < n) { /* the hours move on with the clock, the focus stays on its show */

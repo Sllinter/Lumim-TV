@@ -39,7 +39,7 @@ unsigned iptv_phone_generation(void); /* bumps when a playlist came in from the 
 /* every frame, main thread: adds what the phone sent, starts the fetches that are due (a playlist is fetched again
    after 12 hours; Live TV on, nothing playing: busy 0). Returns a number that changes when the channels, or the
    playlists themselves, changed: the Live TV tab's rows are made again */
-unsigned iptv_tick(int busy);
+unsigned iptv_tick(int busy, int visible);
 unsigned iptv_generation(void);
 unsigned iptv_clock_generation(void); /* the part of it that is the minute moving on (what is on may have changed) */
 

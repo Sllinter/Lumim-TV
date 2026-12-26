@@ -6,5 +6,8 @@
   "Up next: {name}": "A seguir: {name}",
   "Live TV only": "Só TV ao vivo",
   "Search channels": "Buscar canais",
-  "None of your Live TV addons can search channels": "Nenhum addon de TV ao vivo consegue buscar canais"
+  "None of your Live TV addons can search channels": "Nenhum addon de TV ao vivo consegue buscar canais",
+  "Add to favourites": "Adicionar aos favoritos",
+  "Remove from favourites": "Remover dos favoritos",
+  "Categories": "Categorias"
 }

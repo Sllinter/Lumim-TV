@@ -896,7 +896,7 @@ int main(int argc, char **argv) {
   }
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
   SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
-  migrate_run(plat_data_dir()); /* the first run of a new app id imports the old one's data; else one stat */
+  /* Lumim TV never imports or removes an existing Origin installation. */
   store_init(plat_data_dir()); /* before the window: the drawing size is a setting */
   boot_mark("store");
 #if SB_SETUP_PREFS

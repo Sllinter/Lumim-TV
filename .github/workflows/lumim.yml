@@ -1,7 +1,14 @@
 name: Lumim TV Windows
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      reuse_engine:
+        description: Reuse the verified Windows engine built for the 3.3.15 base
+        type: boolean
+        default: false
 permissions:
   contents: read
+  actions: read
 jobs:
   windows:
     runs-on: ubuntu-24.04
@@ -17,7 +24,19 @@ jobs:
             ~/wbuild/src
           key: win-${{ hashFiles('tools/native-versions.sh', 'tools/windows/build-deps.sh') }}
       - run: bash tools/windows/build-deps.sh
-      - run: bash tools/build-engine.sh windows
+      - if: inputs.reuse_engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/Sllinter/Lumim-TV/actions/artifacts/17890546949/zip > "$RUNNER_TEMP/base.zip"
+          echo "66e97fd574ffd44cee82e101676867a0b20964b1d8055e29fa9fcfea701f2093  $RUNNER_TEMP/base.zip" | sha256sum -c
+          unzip -p "$RUNNER_TEMP/base.zip" '*_windows_portable.zip' > "$RUNNER_TEMP/portable.zip"
+          mkdir -p ~/wbuild/engine
+          unzip -p "$RUNNER_TEMP/portable.zip" 'Origin/libsbengine.dll' > ~/wbuild/engine/libsbengine.dll
+          test -s ~/wbuild/engine/libsbengine.dll
+      - if: "!inputs.reuse_engine"
+        run: bash tools/build-engine.sh windows
       - run: bash tests/updinst/run.sh
       - run: bash packaging/windows/pack.sh
       - uses: actions/upload-artifact@v4
