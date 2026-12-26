@@ -3231,6 +3231,10 @@ int board_live_row(int i, LiveRow *out) {
   out->loading = r->hasDef && (!r->resolved || r->paging);
   return !r->closing && (r->items.n > 0 || (r->hasDef && !r->resolved));
 }
+int board_live_col(int row) {
+  const Board *b = &boards[B_LIVE];
+  return row >= 0 && row < b->n ? b->rows[row].col : 0;
+}
 void board_live_focus(int *row, int *col) {
   const Board *b = &boards[B_LIVE];
   *row = b->rowIdx;
@@ -3273,7 +3277,7 @@ static const Item *focused_cur(void) {
 static void open_disc(const Item *it) {
   Board *b = cur();
   if (b && live_list(b))
-    livelist_open(it);
+    livelist_key(K_OK);
   else
     app_open_item(it);
 }

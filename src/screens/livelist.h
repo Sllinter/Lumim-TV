@@ -1,7 +1,4 @@
-/* Live TV on a TV or a computer, laid out as an IPTV app: the categories in a column, the channels of one in a list
-   (logo, name, what is on now and what comes next), the focused channel's details beside it, and a programme guide
-   (the channels in view against the next hours). The rows are the Live TV board's (screens/board.c); phones keep
-   theirs. */
+/* Live TV shelves, channel details and programme guide for desktop and TV. */
 #ifndef SB_LIVELIST_H
 #define SB_LIVELIST_H
 #include "core/stremio.h"

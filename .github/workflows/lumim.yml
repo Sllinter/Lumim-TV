@@ -18,7 +18,8 @@ jobs:
           key: win-${{ hashFiles('tools/native-versions.sh', 'tools/windows/build-deps.sh') }}
       - run: bash tools/windows/build-deps.sh
       - run: bash tools/build-engine.sh windows
-      - run: bash tools/ci/keys.sh && bash packaging/windows/pack.sh
+      - run: bash tests/updinst/run.sh
+      - run: bash packaging/windows/pack.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Lumim-TV

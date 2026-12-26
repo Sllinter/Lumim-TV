@@ -337,7 +337,7 @@ static void show_poster(const char *url) { /* an https address, or none */
 static void show_title(const char *title, const char *sub, const char *poster) {
   if (!upd || !video)
     return;
-  HStr t = hs(title[0] ? title : "Origin"), s = hs(sub);
+  HStr t = hs(title[0] ? title : "Lumim TV"), s = hs(sub);
   SLOT(video, V_PUT_TITLE, FnHstr)(video, t);
   SLOT(video, V_PUT_SUBTITLE, FnHstr)(video, s);
   R.WindowsDeleteString(t);

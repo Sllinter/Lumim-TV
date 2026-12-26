@@ -5,7 +5,7 @@
 #include "screens/phone.h"
 #include <stdint.h>
 #include <math.h>
-/* Origin, native. The window, the GL context, the frame loop; everything else is in
+/* Lumim TV, native. The window, the GL context, the frame loop; everything else is in
    core/, ui/ and screens/. */
 #include <SDL2/SDL.h>
 #include <stdio.h>
@@ -323,7 +323,7 @@ static int vsyncOn
 #include "stb_image_write.h"
 
 #ifndef SB_APP_ID
-#define SB_APP_ID "io.github.betterstremio.origin"
+#define SB_APP_ID "io.github.sllinter.lumimtv"
 #endif
 #define APP_ID SB_APP_ID /* the package id: tools/build.sh APPID=... */
 
@@ -938,7 +938,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "[start] %d MB of RAM, drawing size %s\n", memMb, light ? "720p light" : "full");
 #endif
   }
-  SDL_Window *win = SDL_CreateWindow("Origin", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+  SDL_Window *win = SDL_CreateWindow("Lumim TV", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
 #if SB_PREVIEW
   if (win && getenv("SB_SHOW")) {
     SDL_ShowWindow(win);
@@ -1051,7 +1051,7 @@ int main(int argc, char **argv) {
   if (!networkReady || !img_init(p)) {
     const char *why = networkReady ? "Could not start image loading." : "Could not start network or file loading.";
     fprintf(stderr, "[start] %s\n", why);
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Origin", why, win);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Lumim TV", why, win);
     return 1;
   }
   if (form_touch())
@@ -1590,14 +1590,14 @@ int main(int argc, char **argv) {
       curHid = 0;
       SDL_ShowCursor(SDL_ENABLE);
     }
-    { /* the window's title names the film that is open ("Show · S1:E3 — Origin"), so Cmd+Tab, Mission Control, Alt+Tab
-         and the taskbar say what plays; "Origin" again when it closes */
-      static char shown[300] = "Origin";
+    { /* the window's title names the film that is open ("Show · S1:E3 — Lumim TV"), so Cmd+Tab, Mission Control, Alt+Tab
+         and the taskbar say what plays; "Lumim TV" again when it closes */
+      static char shown[300] = "Lumim TV";
       char t[256], want[300];
       if (player_window_title(t, sizeof t))
-        snprintf(want, sizeof want, "%s — Origin", t);
+        snprintf(want, sizeof want, "%s — Lumim TV", t);
       else
-        snprintf(want, sizeof want, "Origin");
+        snprintf(want, sizeof want, "Lumim TV");
       if (strcmp(want, shown)) {
         snprintf(shown, sizeof shown, "%s", want);
         SDL_SetWindowTitle(win, shown);

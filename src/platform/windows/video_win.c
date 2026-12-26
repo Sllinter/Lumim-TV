@@ -242,7 +242,7 @@ install (not Windows). Ours, from fallback\, only then: a PC with its own keeps 
   opt(h, "user-agent", "StremioOrigin (Windows; native)");
   opt(h, "stream-lavf-o", "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=7");
   opt(h, "hr-seek", "no"); /* fast keyframe seeks by default; instant controls explicitly request exact positions */
-  opt(h, "audio-client-name", "Origin");
+  opt(h, "audio-client-name", "Lumim TV");
   if (getenv("SB_WARP")) {
     opt(h, "d3d11-warp", "yes");
     opt(h, "hwdec", "no");

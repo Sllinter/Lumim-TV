@@ -751,7 +751,7 @@ static void draw_phone(void) {
   phLift = y - fmaxf(SB_H * 0.08f - 40, top);
   if (L.editing)
     y -= phLift;
-  text_draw("Origin", SB_W / 2, y, 34, 800, PH_TXT, -0.8f, 0, ALIGN_CENTER);
+  text_draw("Lumim TV", SB_W / 2, y, 34, 800, PH_TXT, -0.8f, 0, ALIGN_CENTER);
   y += 56;
   if (L.done || L.loadingProfiles) {
     text_draw(T(L.done ? "Signing in…" : "Loading profiles…"), SB_W / 2, y + 40, PH_TX_ROW, 600, PH_TXT2, 0, W,

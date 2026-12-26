@@ -1,19 +1,19 @@
-; Origin's Windows installer (NSIS 3): for the current user, no administrator prompt, into %LOCALAPPDATA%\Programs\Origin.
+; Lumim TV's Windows installer (NSIS 3): for the current user, no administrator prompt, into %LOCALAPPDATA%\Programs\Lumim TV.
 ; Built by packaging/windows/pack.sh:  makensis -DVERSION=x.y.z -DSRC=<staged folder> -DMANIFEST=<root file list> -DROOT_FILES=<generated include> -DICON=<.ico> -DOUT=<setup.exe>
 ; A signed build runs it twice, as the uninstaller must be signed before it is packed: -DUNINST_OUT=<file> copies the
 ; uninstaller out, then -DUNINST_REF=<that file> -DUNINST_SIGNED=<its signed copy> packs the signed one.
-; The app's updater runs it as  setup.exe /S /RELAUNCH : silent, and Origin opens again when it is done.
+; The app's updater runs it as  setup.exe /S /RELAUNCH : silent, and Lumim TV opens again when it is done.
 ; Shown, it has a Privacy page with "Check for updates automatically", ticked as the app has it (HKCU\Software\<APPID>
 ; AutoUpdateCheck, which the app writes when Settings > About changes it), else on. Only when the box was changed, or
 ; with /NOUPDATECHECK (the box then off and greyed), the setup leaves SetAutoUpdateCheck, which the app takes once at
 ; its next start (src/platform/windows/plat_win.c plat_setup_prefs_load). A silent install changes nothing.
-; Settings, sign-in and caches live in %LOCALAPPDATA%\io.github.betterstremio.origin and are never touched by an update.
+; Settings, sign-in and caches live in %LOCALAPPDATA%\io.github.sllinter.lumimtv and are never touched by an update.
 Unicode true
 ManifestDPIAware true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-!define APPID "io.github.betterstremio.origin"
-!define NAME "Origin"
+!define APPID "io.github.sllinter.lumimtv"
+!define NAME "Lumim TV"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
@@ -30,7 +30,7 @@ SetCompressor /SOLID lzma
 Name "${NAME}"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\${NAME}"
-; An update, or a newer setup run by hand, goes where Origin is installed: a copy put elsewhere with /D=<folder> (winget
+; An update, or a newer setup run by hand, goes where Lumim TV is installed: a copy put elsewhere with /D=<folder> (winget
 ; --location, for one) was otherwise left behind, its shortcuts still opening the old version, while the new one went to
 ; the default folder. /D= still wins.
 InstallDirRegKey HKCU "${UNKEY}" "InstallLocation"
@@ -44,7 +44,7 @@ VIAddVersionKey "LegalCopyright" "GPL-3.0"
 
 !define MUI_ICON "${ICON}"
 !define MUI_UNICON "${ICON}"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Origin.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\LumimTV.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open ${NAME}"
 Page custom PrivacyPage PrivacyLeave
 !insertmacro MUI_PAGE_INSTFILES
@@ -58,7 +58,7 @@ Var relaunch
 Var autoUpd ; the update check: 1 on, 0 off (as the Privacy page shows it)
 Var saveUpd ; 1 when this run changed it (the box on the Privacy page, or /NOUPDATECHECK): the section saves it
 Var noUpd   ; 1 with /NOUPDATECHECK: off, whatever the box
-Var updFail ; 1 when the choice could not be saved: Origin is not opened at the end
+Var updFail ; 1 when the choice could not be saved: Lumim TV is not opened at the end
 Var privBox
 
 Function .onInit
@@ -91,16 +91,16 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-; what Origin connects to, in short (the whole list: PRIVACY.md in the install folder, and docs/privacy.md online),
+; what Lumim TV connects to, in short (the whole list: PRIVACY.md in the install folder, and docs/privacy.md online),
 ; and the one request it makes by itself that has nothing to do with what you use: the update check
 Function PrivacyPage
-  !insertmacro MUI_HEADER_TEXT "Privacy" "What Origin connects to, and the update check"
+  !insertmacro MUI_HEADER_TEXT "Privacy" "What Lumim TV connects to, and the update check"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 84u "Origin has no analytics and no telemetry. It uploads nothing to its developer unless you choose Share logs.$\r$\n$\r$\nIt connects to the services you use with it: your Stremio or Nuvio account, the addons you install, and the sites that supply pictures, details and subtitles (TMDB, IMDb, Cinemeta and others). They see your IP address.$\r$\n$\r$\nTo check for updates, Origin asks the project's website on GitHub for the newest version, when it starts and every 6 hours while it is open. GitHub sees your IP address and Origin's version, but nothing about your account or what you watch."
+  ${NSD_CreateLabel} 0 0 100% 84u "Lumim TV has no analytics and no telemetry. It uploads nothing to its developer unless you choose Share logs.$\r$\n$\r$\nIt connects to the services you use with it: your Stremio or Nuvio account, the addons you install, and the sites that supply pictures, details and subtitles (TMDB, IMDb, Cinemeta and others). They see your IP address.$\r$\n$\r$\nTo check for updates, Lumim TV asks GitHub Releases (Sllinter/Lumim-TV) for the newest version, when it starts and every 6 hours while it is open. GitHub sees your IP address and Lumim TV's version, but nothing about your account or what you watch."
   Pop $0
   ${NSD_CreateCheckbox} 0 90u 100% 12u "&Check for updates automatically (you can change this later in Settings > About)"
   Pop $privBox
@@ -110,12 +110,12 @@ Function PrivacyPage
   ${If} $noUpd == 1
     EnableWindow $privBox 0 ; /NOUPDATECHECK: off, shown as such
   ${EndIf}
-  ${NSD_CreateLink} 0 110u 100% 12u "Everything Origin connects to, and when (also in PRIVACY.md in the install folder)"
+  ${NSD_CreateLink} 0 110u 100% 12u "Everything Lumim TV connects to, and when (also in PRIVACY.md in the install folder)"
   Pop $0
   ${NSD_OnClick} $0 PrivacyLink
   nsDialogs::Show
 FunctionEnd
-; the choice could not be saved: "Open Origin" unticked and greyed, so no check runs before the user changes it
+; the choice could not be saved: "Open Lumim TV" unticked and greyed, so no check runs before the user changes it
 Function FinishShow
   ${If} $updFail == 1
     SendMessage $mui.FinishPage.Run ${BM_SETCHECK} ${BST_UNCHECKED} 0
@@ -124,7 +124,7 @@ Function FinishShow
 FunctionEnd
 Function PrivacyLink
   Pop $0
-  ExecShell "open" "https://github.com/betterstremio/origin/blob/main/docs/privacy.md"
+  ExecShell "open" "https://github.com/Sllinter/Lumim-TV/blob/main/docs/privacy.md"
 FunctionEnd
 Function PrivacyLeave
   ${If} $noUpd == 1
@@ -142,13 +142,13 @@ Function PrivacyLeave
   ${EndIf}
 FunctionEnd
 
-; Origin still open (an update starts this installer, then the app closes): wait until its files can be replaced
+; Lumim TV still open (an update starts this installer, then the app closes): wait until its files can be replaced
 !macro WaitForApp
   StrCpy $2 0
   wait_loop:
-    IfFileExists "$INSTDIR\Origin.exe" 0 wait_done
+    IfFileExists "$INSTDIR\LumimTV.exe" 0 wait_done
     ClearErrors
-    FileOpen $3 "$INSTDIR\Origin.exe" a
+    FileOpen $3 "$INSTDIR\LumimTV.exe" a
     IfErrors 0 wait_open
     IntOp $2 $2 + 1
     IntCmp $2 150 wait_busy
@@ -245,16 +245,16 @@ Section "${NAME}"
   StrCmp $7 0 install_files_failed
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\tv.stremioorigin.app"   ; the old app id: one entry in Installed apps
-  CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\Origin.exe"
+  CreateShortCut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\LumimTV.exe"
   IfSilent +2
-    CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\Origin.exe"
+    CreateShortCut "$DESKTOP\${NAME}.lnk" "$INSTDIR\LumimTV.exe"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\Origin.exe"
+  WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\LumimTV.exe"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
-  WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://github.com/betterstremio/origin"
+  WriteRegStr HKCU "${UNKEY}" "URLInfoAbout" "https://github.com/Sllinter/Lumim-TV"
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
@@ -263,7 +263,7 @@ Section "${NAME}"
   ${If} $noUpd == 1
     StrCpy $autoUpd 0
   ${EndIf}
-  ${If} $saveUpd == 1 ; before Origin opens, so its first start already follows the choice
+  ${If} $saveUpd == 1 ; before Lumim TV opens, so its first start already follows the choice
     ClearErrors
     WriteRegDWORD HKCU "Software\${APPID}" "SetAutoUpdateCheck" $autoUpd
     ${If} ${Errors}
@@ -275,7 +275,7 @@ Section "${NAME}"
     ${EndIf}
   ${EndIf}
   StrCmp $relaunch 1 0 +2
-    Exec '"$INSTDIR\Origin.exe"'
+    Exec '"$INSTDIR\LumimTV.exe"'
   Goto install_done
   install_files_failed:
     SetErrorLevel 1
@@ -290,7 +290,7 @@ Section "Uninstall"
   StrCmp $rootCleanupFailed 1 un_files_failed
   Delete "$INSTDIR\installed-root.txt"
   Delete "$INSTDIR\installed-root.next"
-  Delete "$INSTDIR\Origin.exe"
+  Delete "$INSTDIR\LumimTV.exe"
   Delete "$INSTDIR\libEGL.dll"
   Delete "$INSTDIR\libGLESv2.dll"
   Delete "$INSTDIR\libmpv-2.dll"

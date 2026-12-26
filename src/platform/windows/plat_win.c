@@ -183,13 +183,13 @@ static int largest_screen_lines(void) {
   return lines > 0 ? lines : GetSystemMetrics(SM_CYSCREEN);
 }
 
-/* the app's window: SDL's class, titled "Origin" or "... — Origin" (main.c names the film in it) */
+/* the app's window: SDL's class, titled "Lumim TV" or "... — Lumim TV" (main.c names the film in it) */
 static BOOL CALLBACK origin_window(HWND w, LPARAM out) {
   wchar_t cls[16], t[300] = { 0 };
   if (!GetClassNameW(w, cls, 16) || wcscmp(cls, L"SDL_app"))
     return TRUE;
   int n = GetWindowTextW(w, t, 300);
-  if (wcscmp(t, L"Origin") && (n <= 9 || wcscmp(t + n - 9, L" \x2014 Origin")))
+  if (wcscmp(t, L"Lumim TV") && (n <= 11 || wcscmp(t + n - 11, L" \x2014 Lumim TV")))
     return TRUE;
   *(HWND *)out = w;
   return FALSE;
@@ -260,11 +260,11 @@ void plat_pre_init(const char *appId) {
     for (const char *c = dataDir; *c; c++)
       hsh = (hsh ^ (unsigned char)*c) * 16777619u;
     wchar_t mn[64];
-    _snwprintf(mn, 64, L"Local\\OriginApp-%08x", hsh);
+    _snwprintf(mn, 64, L"Local\\LumimTVApp-%08x", hsh);
     mn[63] = 0;
     HANDLE m = CreateMutexW(NULL, TRUE, mn);
     if (m && GetLastError() == ERROR_ALREADY_EXISTS) {
-      HWND o = NULL; /* (its title is "Origin", or "<film> — Origin" while one is open) */
+      HWND o = NULL; /* (its title is "Lumim TV", or "<film> — Lumim TV" while one is open) */
       EnumWindows(origin_window, (LPARAM)&o);
       if (o) {
         ShowWindow(o, IsIconic(o) ? SW_RESTORE : SW_SHOW);
@@ -767,7 +767,7 @@ static int setup_key(wchar_t *k, int cap) {
     return MultiByteToWideChar(CP_UTF8, 0, t, -1, k, cap) > 0;
   if (getenv("SB_DATA"))
     return 0;
-  _snwprintf(k, cap, L"%ls", L"Software\\io.github.betterstremio.origin");
+  _snwprintf(k, cap, L"%ls", L"Software\\io.github.sllinter.lumimtv");
   k[cap - 1] = 0;
   return 1;
 }
@@ -848,7 +848,7 @@ static HANDLE lock_update_stage(wchar_t setup[MAX_PATH]) {
   if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, dataDir, -1, base, MAX_PATH))
     return INVALID_HANDLE_VALUE;
   if (swprintf(dir, MAX_PATH, L"%ls\\updater", base) < 0 ||
-      swprintf(setup, MAX_PATH, L"%ls\\Origin-update.exe", dir) < 0 ||
+      swprintf(setup, MAX_PATH, L"%ls\\LumimTV-update.exe", dir) < 0 ||
       swprintf(lockPath, MAX_PATH, L"%ls\\stage.lock", dir) < 0)
     return INVALID_HANDLE_VALUE;
   if (!CreateDirectoryW(dir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS)
@@ -1045,7 +1045,7 @@ int plat_install_poll(char *msg, int cap) {
     return -1;
   }
   if (st == 1) {
-    snprintf(msg, (size_t)cap, "Installing: Origin opens again in a moment");
+    snprintf(msg, (size_t)cap, "Installing: Lumim TV opens again in a moment");
     if (!UP.quit) {
       UP.quit = 1;
       SDL_Event q;

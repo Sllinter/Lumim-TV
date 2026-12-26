@@ -75,7 +75,7 @@ int main(void) {
   check(upd_bundle_blocker(NULL, 0, 1) == UPD_BLOCK_NOT_APP, "no path");
 
   /* the new bundle against the running one */
-  const char *id = "io.github.betterstremio.origin";
+  const char *id = "io.github.sllinter.lumimtv";
   check(upd_bundle_refusal(id, "3.0.0", id, "3.1.0", "3.1.0") == UPD_REFUSE_NONE, "newer, same id, as offered");
   check(upd_bundle_refusal(id, "3.0.0", "com.other.app", "3.1.0", "3.1.0") == UPD_REFUSE_ID, "another bundle id");
   check(upd_bundle_refusal(id, "3.0.0", id, "3.0.0", "3.0.0") == UPD_REFUSE_NOT_NEWER, "the same version");
@@ -87,10 +87,10 @@ int main(void) {
   check(upd_bundle_refusal("", "3.0.0", "", "3.1.0", "3.1.0") == UPD_REFUSE_ID, "empty bundle ids");
 
   /* AltStore and SideStore links */
-  const char *ipa = "https://github.com/betterstremio/origin/releases/download/v3.1.0/"
-                    "io.github.betterstremio.origin_3.1.0_ios.ipa";
-  const char *enc = "https%3A%2F%2Fgithub.com%2Fbetterstremio%2Forigin%2Freleases%2Fdownload%2Fv3.1.0%2F"
-                    "io.github.betterstremio.origin_3.1.0_ios.ipa";
+  const char *ipa = "https://github.com/Sllinter/Lumim-TV/releases/download/v3.1.0/"
+                    "io.github.sllinter.lumimtv_3.1.0_ios.ipa";
+  const char *enc = "https%3A%2F%2Fgithub.com%2FSllinter%2FLumim-TV%2Freleases%2Fdownload%2Fv3.1.0%2F"
+                    "io.github.sllinter.lumimtv_3.1.0_ios.ipa";
   char big[512];
   snprintf(big, sizeof big, "altstore://install?url=%s", enc);
   char ob[512];
@@ -99,9 +99,9 @@ int main(void) {
   check(upd_sideload_url("sidestore", ipa, ob, sizeof ob) && !strcmp(ob, big), "sidestore link of a release IPA");
   url("altstore", "https://example.com/a b&c.ipa", NULL);
   url("altstore", "https://github.com/another/origin/releases/download/v3.1.0/Origin.ipa", NULL);
-  url("altstore", "https://github.com/betterstremio/origin/releases/download/../Origin.ipa", NULL);
-  url("altstore", "https://github.com/betterstremio/origin/releases/download/%2e%2e/Origin.ipa", NULL);
-  url("altstore", "https://github.com/betterstremio/origin/releases/download/v3.1.0/Origin.ipa?x=.ipa", NULL);
+  url("altstore", "https://github.com/Sllinter/Lumim-TV/releases/download/../Origin.ipa", NULL);
+  url("altstore", "https://github.com/Sllinter/Lumim-TV/releases/download/%2e%2e/Origin.ipa", NULL);
+  url("altstore", "https://github.com/Sllinter/Lumim-TV/releases/download/v3.1.0/Origin.ipa?x=.ipa", NULL);
   url("altstore", "https://example.com/a.ipa?x=1", NULL); /* (not ending in .ipa) */
   url("altstore", "http://example.com/a.ipa", NULL);
   url("altstore", "https://example.com/a.dmg", NULL);
@@ -127,7 +127,7 @@ int main(void) {
         "no suffix, no gap");
   check(!upd_ver_ok("../../1.2.3") && !upd_ver_ok("1.2.3/../x") && !upd_ver_ok("1234567.0.0"),
         "no path, no huge number");
-  const char *gh = "https://github.com/betterstremio/origin/releases/download/v3.2.1/x_3.2.1_windows_setup.exe";
+  const char *gh = "https://github.com/Sllinter/Lumim-TV/releases/download/v3.2.1/x_3.2.1_windows_setup.exe";
   check(upd_url_ok(gh), "a release file on github.com");
   check(!upd_url_ok("http://github.com/a/b") && !upd_url_ok("ftp://github.com/a") && !upd_url_ok("file:///c:/a.exe"),
         "only https");

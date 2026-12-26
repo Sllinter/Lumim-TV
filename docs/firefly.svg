@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<radialGradient id="night" cx="50%" cy="75%" r="74%"><stop stop-color="#284847"/><stop offset="1" stop-color="#091421"/></radialGradient>
+<radialGradient id="halo"><stop stop-color="#dfff42" stop-opacity=".76"/><stop offset="1" stop-color="#bbff38" stop-opacity="0"/></radialGradient>
+<linearGradient id="wing" x2=".7" y2="1"><stop stop-color="#f6fff7"/><stop offset="1" stop-color="#64e4cb"/></linearGradient>
+<linearGradient id="light" x2=".2" y2="1"><stop stop-color="#caff38"/><stop offset="1" stop-color="#fff685"/></linearGradient>
+</defs>
+<rect width="512" height="512" rx="116" fill="url(#night)"/>
+<circle cx="256" cy="356" r="155" fill="url(#halo)"/>
+<g transform="rotate(18 256 256)">
+<path d="M243 141Q240 99 193 83M269 141Q272 99 319 83" stroke="#bcfff0" stroke-width="14" fill="none" stroke-linecap="round"/>
+<path d="M207 171a49 49 0 0 1 98 0Q256 155 207 171" fill="#eafff7"/>
+<path d="M256 238Q275 305 326 344Q311 426 256 432Q201 426 186 344Q237 305 256 238" fill="url(#light)"/>
+<path id="w" d="M242 187C168 174 68 224 75 301C83 376 216 319 242 187" fill="url(#wing)"/>
+<use href="#w" transform="translate(512 0) scale(-1 1)"/>
+</g></svg>

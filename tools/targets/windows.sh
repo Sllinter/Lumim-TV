@@ -1,5 +1,5 @@
-# Windows x64: Origin.exe, cross-compiled with mingw-w64 (posix threads) in Linux or WSL. Sourced by tools/build.sh.
-# Needs tools/windows/build-deps.sh first. Output: $O/Origin.exe (stripped), Origin.dbg.exe (symbols, for crash
+# Windows x64: LumimTV.exe, cross-compiled with mingw-w64 (posix threads) in Linux or WSL. Sourced by tools/build.sh.
+# Needs tools/windows/build-deps.sh first. Output: $O/LumimTV.exe (stripped), Origin.dbg.exe (symbols, for crash
 # addresses), and the ANGLE DLLs beside it. Everything else is linked in: no C runtime or SDL DLL to ship.
 X=x86_64-w64-mingw32
 CC="$X-gcc-posix"; WEBPCC="$CC"; CXX="$X-g++-posix"; AR="$X-ar"
@@ -22,7 +22,7 @@ link_app() {
     -lSDL2 -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -leverest -lp256m -lz "$D/lib/libGLESv2.dll.a" \
     -lws2_32 -liphlpapi -lcrypt32 -lbcrypt -lsecur32 -lsetupapi -lwinmm -limm32 -lversion -loleaut32 -lole32 -lgdi32 -luser32 -lshell32 -ladvapi32 -lpsapi -luuid -ldwmapi \
     -static -static-libgcc -static-libstdc++ -mwindows -Wl,--gc-sections
-  $X-strip --strip-unneeded -o "$O/Origin.exe" "$O/Origin.dbg.exe"
+  $X-strip --strip-unneeded -o "$O/LumimTV.exe" "$O/Origin.dbg.exe"
   cp -u "$D/bin/libEGL.dll" "$D/bin/libGLESv2.dll" "$D/bin/libmpv-2.dll" "$O/"; mkdir -p "$O/fallback"; cp -u "$D/bin/fallback/vulkan-1.dll" "$O/fallback/"
   if [ -f "$WB/engine/libsbengine.dll" ]; then cp -u "$WB/engine/libsbengine.dll" "$O/"; else echo "warning: no P2P engine (tools/build-engine.sh windows)"; fi
   ls -l "$O" | awk 'NR>1 {printf "  %-22s %6.1f MB\n", $NF, $5/1048576}'

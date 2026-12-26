@@ -450,10 +450,10 @@ void saver_draw(void) {
         dim = SS.on ? 0.45f * (1 - powf(1 - dk, 2)) : 0; /* the TV settles: darker over the first 40 s */
   layer_draw(und, dim);
   layer_draw(top, dim);
-  /* the mark: top left (or right), "Origin" in a pill of glass that flows to the other corner when it moves */
+  /* the mark: top left (or right), "Lumim TV" in a pill of glass that flows to the other corner when it moves */
   static float w1 = -1, wc;
   if (w1 < 0) {
-    w1 = text_width("Origin", 36, 800, 0.2f);
+    w1 = text_width("Lumim TV", 36, 800, 0.2f);
     wc = text_width(":", 88, 400, -1.5f) + 4;
   } /* measured once */
   float dt = app_dt(), dimA2 = dim;
@@ -472,7 +472,7 @@ void saver_draw(void) {
       gfx_scale_push(sx, sy, SS.mX + mw / 2, SS.mY + mh / 2);
       ss_glass(SS.mX, SS.mY, mw, mh, mh / 2, 22, dimA2);
       float x = SS.mX + 32, y = SS.mY + (mh - text_line_height(36)) / 2;
-      text_draw("Origin", x, y, 36, 800, WHITE_A(230), 0.2f, 0, ALIGN_LEFT);
+      text_draw("Lumim TV", x, y, 36, 800, WHITE_A(230), 0.2f, 0, ALIGN_LEFT);
       gfx_scale_pop();
       gfx_opacity_pop();
     }

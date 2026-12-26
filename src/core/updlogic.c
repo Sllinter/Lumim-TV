@@ -80,7 +80,7 @@ int upd_bundle_refusal(const char *runId, const char *runVer, const char *newId,
 }
 
 int upd_sideload_url(const char *scheme, const char *ipaUrl, char *out, size_t cap) {
-  static const char releasePath[] = "https://github.com/betterstremio/origin/releases/download/";
+  static const char releasePath[] = "https://github.com/Sllinter/Lumim-TV/releases/download/";
   if (!scheme || !*scheme || !ipaUrl || strncmp(ipaUrl, releasePath, sizeof releasePath - 1))
     return 0;
   const char *tag = ipaUrl + sizeof releasePath - 1;

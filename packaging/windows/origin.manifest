@@ -3,7 +3,7 @@
      accents or in another script still works (Windows 10 1903 and later). Per-monitor DPI: the window is drawn at the
      monitor's real pixels, not scaled up by Windows. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity type="win32" name="Origin" version="1.0.0.0" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="LumimTV" version="1.0.0.0" processorArchitecture="amd64"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security><requestedPrivileges><requestedExecutionLevel level="asInvoker" uiAccess="false"/></requestedPrivileges></security>
   </trustInfo>

@@ -1,4 +1,4 @@
-/* Origin.exe's resources: the manifest (1 = the one Windows reads at start, 24 = RT_MANIFEST), the icon (made from
+/* LumimTV.exe's resources: the manifest (1 = the one Windows reads at start, 24 = RT_MANIFEST), the icon (made from
    assets/icon.png by tools/targets/windows.sh) and the version Explorer shows (VER_* from the VERSION file). */
 #include <winver.h>
 1 24 "origin.manifest"
@@ -16,11 +16,11 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "FileDescription", "Origin"
+      VALUE "FileDescription", "Lumim TV"
       VALUE "FileVersion", VER_STR
-      VALUE "InternalName", "Origin"
-      VALUE "OriginalFilename", "Origin.exe"
-      VALUE "ProductName", "Origin"
+      VALUE "InternalName", "Lumim TV"
+      VALUE "OriginalFilename", "LumimTV.exe"
+      VALUE "ProductName", "Lumim TV"
       VALUE "ProductVersion", VER_STR
       VALUE "LegalCopyright", "GPL-3.0"
     END
