@@ -1,0 +1,25 @@
+name: Lumim TV Windows
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends mingw-w64 nsis p7zip-full cmake ninja-build unzip python3-pil
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/wbuild/deps
+            ~/wbuild/src
+          key: win-${{ hashFiles('tools/native-versions.sh', 'tools/windows/build-deps.sh') }}
+      - run: bash tools/windows/build-deps.sh
+      - run: bash tools/build-engine.sh windows
+      - run: bash tools/ci/keys.sh && bash packaging/windows/pack.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumim-TV
+          path: dist/*
