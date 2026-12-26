@@ -14,6 +14,7 @@
 | Android TV com sistema de 64 bits | [APK ARM64](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_android-arm64.apk) |
 | Fire TV com Fire OS 6+ ou TV box de 32 bits | [APK ARMv7](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_android-armv7.apk). Aparelhos com Vega OS não instalam APKs |
 | Samsung Tizen 4+ · experimental | [TPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_tizen-beta.tpk) para o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) em modo desenvolvedor |
+| Apple TV com tvOS 15+ | [IPA](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_tvos.ipa) para assinar com sua conta Apple e instalar por sideload |
 | Windows x64 | [Instalador](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_windows_setup.exe) ou [ZIP portátil](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.15/io.github.sllinter.lumimtv_3.3.15_windows_portable.zip) |
 
 **LG com Homebrew Channel** — adicione o endereço abaixo como repositório nas configurações do Homebrew Channel e procure Lumim TV.
@@ -24,7 +25,7 @@ https://raw.githubusercontent.com/Sllinter/Lumim-TV/main/webos/apps.json
 
 **No controle da TV**, use as setas laterais para trocar de canal e as verticais para mudar de fileira. Pressione OK para ver detalhes, assistir ou marcar um favorito. Nos detalhes, pressione ↓ para abrir a programação completa.
 
-**Atualizações** — o Lumim TV consulta os lançamentos deste GitHub. No Android, o app baixa o APK correspondente ao processador e solicita a instalação. Na LG, a instalação pelo app depende do Homebrew Channel. Na Samsung, repita o processo de instalação manual.
+**Atualizações** — o Lumim TV consulta os lançamentos deste GitHub. No Android, o app baixa o APK correspondente ao processador e solicita a instalação. Na LG, a instalação pelo app depende do Homebrew Channel. Na Samsung e na Apple TV, repita o processo de instalação manual. Na Apple TV, esta versão não inclui o motor P2P.
 
 Os pacotes de TV foram verificados em arquivo, sem testes em TVs físicas. Configure sua conta Stremio e sua própria fonte de canais. O login Nuvio não está disponível nesta compilação.
 
