@@ -7,7 +7,7 @@
 #include "screens/detail.h"
 #include "screens/cwmenu.h"
 #include "screens/streams.h"
-#include "screens/sheet.h"
+#include "screens/title_actions.h"
 #include "screens/faces.h"
 #include "screens/player.h"
 #include "core/a11y.h"
@@ -43,8 +43,8 @@
 #define MAXSEASON 64
 #define MAXPPL 9
 #define PP_STEP 154.0f /* a face's column 140 + 14 */
-#define BD 76.0f /* a round button */
-#define BG 16.0f /* between them */
+#define BD ACTION_SIZE
+#define BG ACTION_GAP
 #define DESC_LH 42.0f /* the synopsis: 28px at 1.5, at most 122px */
 typedef struct {
   int n;
@@ -56,13 +56,6 @@ typedef struct {
   int settled;
   Tween a, f;
 } Person; /* f: how focused (the face grows a little with the ring on it) */
-typedef struct {
-  int kind;
-  QT x;
-  Tween la, fb;
-  double fAt;
-  int f;
-} Btn;
 static struct {
   DetailParams p;
   cJSON *meta, *pend;
@@ -76,7 +69,7 @@ static struct {
   char facts[2][160];
   int nfacts;
   time_t liveFactsAt;
-  Btn btn[MAXBTN];
+  TitleAction btn[MAXBTN];
   int btnIdx, nbtn;
   FPill pill;
   Nudge nudge;
@@ -568,7 +561,7 @@ static void make_btns(void) {
   if (!same) { /* the buttons change (a trailer or the reviews became known): laid out again in place */
     int fk = D.btnIdx < D.nbtn ? D.btn[D.btnIdx].kind : -1, fi = -1;
     for (int i = 0; i < n; i++) {
-      Btn *b = &D.btn[i];
+      TitleAction *b = &D.btn[i];
       int keep = i < D.nbtn ? 1 : 0;
       float x = keep ? b->x.v : (i ? D.btn[i - 1].x.v + BD + BG : 0);
       memset(b, 0, sizeof *b);
@@ -1900,18 +1893,13 @@ static void tick(float dt) {
   tween_tick(&D.lblA, dt); /* the words the moment the hold is one */
   {
     double now = app_now();
-    float x = 0, fx = 0, fw = BD;
+    float x = 0;
     int fi = D.zone == 0 || revpanel_page_btns()
                  ? D.btnIdx
                  : -1; /* (the reviews risen: it keeps its place, only dimmed while the reviews hold the focus) */
     dc_check();
     for (int i = 0; i < D.nbtn; i++) {
-      Btn *b = &D.btn[i];
-      int f = i == fi;
-      if (f != b->f) {
-        b->f = f;
-        b->fAt = now;
-      }
+      TitleAction *b = &D.btn[i];
       float lw = DC.btnW[b->kind];
       {
         const char *l_, *i_;
@@ -1921,25 +1909,9 @@ static void tick(float dt) {
       }
       if (b->kind == B_PLAY && D.lblA.v > 0)
         lw += (hold_w() - lw) * D.lblA.v;
-      float w = f ? BD + lw + 26 : BD;
-      qt_to(&b->x, x, 0.3f);
-      qt_tick(&b->x, dt);
-      if (f) {
-        fx = x;
-        fw = w;
-      }
-      x += w + BG;
-      if (f && now - b->fAt >= 0.06)
-        tween_to(&b->la, 1, 0.18f, EASE_IN_OUT);
-      else if (!f)
-        tween_to(&b->la, 0, 0.18f, EASE_IN_OUT); /* the name: after a beat, quicker away */
-      tween_to(&b->fb, f ? 1 : 0, 0.2f, EASE_IN_OUT);
-      tween_tick(&b->la, dt);
-      tween_tick(&b->fb, dt);
+      x = action_tick(b, &D.pill, x, lw, i == fi, now, dt, 0);
     }
-    if (fi >= 0)
-      fpill_to(&D.pill, fx, 0, fw, BD, GLIDE_DUR);
-    else
+    if (fi < 0)
       fpill_hide(&D.pill);
   }
   if (D.pend && tmdb_wait(&D.tw, D.p.it.type, ID(), 0, TMDB_WAIT_PAGE))
@@ -2073,7 +2045,7 @@ static void draw_btns(float lx, int rtl) {
     gfx_opacity_pop();
   dc_check();
   for (int i = 0; i < D.nbtn; i++) {
-    const Btn *b = &D.btn[i];
+    const TitleAction *b = &D.btn[i];
     const char *lbl = DC.btnLbl[b->kind], *icon = DC.btnIcon[b->kind];
     float x = bx_of(i, rtl, lx), fo = b->f ? nx : 0, fy = b->f ? ny : 0, lw = DC.btnW[b->kind];
     if (b->kind == B_EYE) {
@@ -2092,23 +2064,14 @@ static void draw_btns(float lx, int rtl) {
         eyeOn = lib_is_marked_watched(&ep);
     }
     uint32_t base = b->kind == B_PLAY ? acc_a(0.55f) : (b->kind == B_EYE && eyeOn) ? acc_a(0.4f) : WHITE_A(46);
-    if (b->fb.v < 0.999f)
-      gfx_circle(x + BD / 2 + fo, BD / 2 + fy, BD / 2,
-                 col_alpha(base, 1 - b->fb.v)); /* its own glass; the pill shows through once focused */
-    uint32_t fg = b->f ? ACC_FG : WHITE_A(255);
-    icon_draw(icon, rtl ? x + BD - 21 - 34 + fo : x + 21 + fo, 21 + fy, 34, fg);
-    if (b->la.v > 0.001f) {
-      float hk = b->kind == B_PLAY ? D.lblA.v : 0;
-      gfx_opacity_push(b->la.v * (1 - hk));
-      text_draw(lbl, rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600, fg, 0, 0,
-                rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+    float hk = b->kind == B_PLAY ? D.lblA.v : 0;
+    action_draw(b, x + fo, fy, rtl, base, icon, lbl, 1 - hk);
+    if (b->la.v > .001f && hk > .001f) {
+      uint32_t fg = b->f ? ACC_FG : WHITE_A(255);
+      gfx_opacity_push(b->la.v * hk);
+      text_draw(T(HOLD_STREAMS), rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600,
+                fg, 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
       gfx_opacity_pop();
-      if (hk > 0.001f) {
-        gfx_opacity_push(b->la.v * hk);
-        text_draw(T(HOLD_STREAMS), rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600,
-                  fg, 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
-        gfx_opacity_pop();
-      }
     }
   }
   if (D.zone == 0 && (revpanel_page_k() <= 0 || revpanel_page_btns()) && D.btnIdx >= 0 && D.btnIdx < D.nbtn)
@@ -2121,7 +2084,7 @@ static void draw_btns(float lx, int rtl) {
     tween_to(&D.hintA, on ? 1 : 0, on ? 0.4f : 0.2f, EASE_IN_OUT);
     tween_tick(&D.hintA, app_dt()); /* in slowly, away quickly, never cut */
     if (D.hintA.v > 0.002f) {
-      const Btn *lb = &D.btn[D.nbtn - 1];
+      const TitleAction *lb = &D.btn[D.nbtn - 1];
       float end = lb->x.v + (lb->f ? BD + DC.btnW[lb->kind] + 26 : BD) + 28;
       gfx_opacity_push(D.hintA.v);
       gfx_offset_push((rtl ? 1 : -1) * 10 * (1 - D.hintA.v), 0);

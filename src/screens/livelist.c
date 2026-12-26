@@ -3,6 +3,8 @@
    name alone. Nothing here allocates: the programmes of the channels in view are kept in a small table, made again
    when the minute, the guide or the details change. */
 #include "screens/livelist.h"
+#include "screens/title_actions.h"
+#include "core/a11y.h"
 #include "screens/board.h"
 #include "screens/player.h"
 #include "core/app.h"
@@ -121,6 +123,9 @@ static struct {
   int pane; /* 0 categories, 1 Home rows, 2 guide, 3 channel details */
   int filter, chip, action, previous, dirty;
   Tween detail, chips, reveal;
+  TitleAction actions[2];
+  FPill button, category;
+  Nudge nudge;
   int lastCol;
   char source[192];
   unsigned sourceGen;
@@ -281,6 +286,10 @@ int livelist_categories(void) {
 int livelist_details(void) {
   L.pane = 3;
   L.action = 0;
+  memset(L.actions, 0, sizeof L.actions);
+  memset(&L.nudge, 0, sizeof L.nudge);
+  L.button = (FPill){0};
+  qt_set(&L.actions[1].x, ACTION_SIZE + ACTION_GAP);
   tween_to(&L.detail, 1, .22f, EASE_WEB);
   return 1;
 }
@@ -310,7 +319,11 @@ static void detail_action(int action, int unused) {
   if (!focus_row(&r, &row, &col) || col < 0 || col >= r.n)
     return;
   const Item *it = &r.items[col];
-  L.action = action;
+  if (action < 2) {
+    L.action = action;
+    if (!app_motion_reduced())
+      fpill_press(&L.button);
+  }
   if (action == 0)
     livelist_open(it);
   else if (action == 1) {
@@ -343,8 +356,11 @@ static int page_key(int k, const Item *it) {
     detail_back(0, 0);
   else if (k == K_BLUE || k == K_DOWN)
     livelist_guide(it);
-  else if (k == K_LEFT || k == K_RIGHT)
+  else if (k == K_LEFT || k == K_RIGHT) {
+    if (L.action == (k == K_RIGHT) && !app_motion_reduced())
+      nudge_start(&L.nudge, k);
     L.action = k == K_RIGHT;
+  }
   return 1;
 }
 
@@ -546,38 +562,53 @@ static void categories(void) {
   text_draw(T("Categories"), 48, y-text_line_height(23)/2, 23, 600, WHITE_A(234), 0, 280, ALIGN_LEFT);
   float left = 70+text_width(T("Categories"), 23, 600, 0);
   float x = left, end = SB_W-48;
-  int selected = L.pane == 0 ? L.chip : cat_pos(L.filter)+1;
-  gfx_clip_push(left-10, y-32, end-left+20, 64);
+  int focused = L.pane == 0 && !topNav.active;
+  if (L.chip > ncat)
+    L.chip = ncat;
+  int selected = focused ? L.chip : cat_pos(L.filter)+1;
+  int instant = app_motion_reduced();
+  float xs[NCAT+1], ws[NCAT+1];
+  char names[NCAT+1][128];
   for (int i = 0; i <= ncat; i++) {
     LiveRow r;
-    int row = i ? cats[i-1] : -1;
-    if (i && !board_live_row(row, &r))
-      continue;
-    char name[128];
     const char *from;
-    title_parts(i ? T(r.title) : T("All"), name, sizeof name, &from);
-    float w = text_width(name, 21, 550, 0)+48;
-    if (w > 320)
-      w = 320;
-    if (i == selected) {
-      float to = L.chips.to;
-      if (x-to < left)
-        to = x-left;
-      if (x+w-to > end)
-        to = x+w-end;
-      tween_to(&L.chips, to, .18f, EASE_ROW);
-    }
-    float px = x-L.chips.v;
-    if (px+w > left && px < end) {
-      int lit = row == L.filter;
-      gfx_rrect(px, y-22, w, 44, 22, WHITE_A(lit ? 240 : 23));
-      if (i == selected && L.pane == 0)
-        gfx_ring_out(px-4, y-26, w+8, 52, 26, 3, WHITE_A(245));
-      text_draw(name, px+w/2, y-text_line_height(21)/2, 21, 550, lit ? BLACK_A(228) : WHITE_A(240), 0, w-24, ALIGN_CENTER);
-      hit_act(px, y-22, w, 44, select_category, row, 0);
-    }
-    x += w+12;
+    const char *title = i && board_live_row(cats[i-1], &r) ? T(r.title) : T("All");
+    title_parts(title, names[i], sizeof names[i], &from);
+    xs[i] = x;
+    ws[i] = fminf(text_width(names[i], 21, 550, 0)+48, 320);
+    x += ws[i]+12;
   }
+  float to = L.chips.to;
+  if (xs[selected]-to < left)
+    to = xs[selected]-left;
+  if (xs[selected]+ws[selected]-to > end)
+    to = xs[selected]+ws[selected]-end;
+  tween_to(&L.chips, to, instant ? 0 : .18f, EASE_ROW);
+  if (focused) {
+    fpill_to(&L.category, xs[selected], y-22, ws[selected], 44, instant ? 0 : GLIDE_DUR);
+    a11y_focus(names[selected]);
+  } else
+    fpill_hide(&L.category);
+  /* Like the seasons on a title page, the highlight travels in row coordinates. */
+  gfx_clip_push(left-10, y-32, end-left+20, 64);
+  gfx_offset_push(-L.chips.v, 0);
+  for (int i = 0; i <= ncat; i++) {
+    if (xs[i]+ws[i] <= left+L.chips.v || xs[i] >= end+L.chips.v)
+      continue;
+    int row = i ? cats[i-1] : -1;
+    uint32_t base = row == L.filter ? (focused ? acc_a(.38f) : WHITE_A(240)) : WHITE_A(23);
+    gfx_rrect(xs[i], y-22, ws[i], 44, 22, base);
+    hit_act(xs[i], y-22, ws[i], 44, select_category, row, 0);
+  }
+  fpill_draw(&L.category, -1, .96f);
+  fpill_halo(&L.category, -1, .96f, acc_a(.34f));
+  for (int i = 0; i <= ncat; i++) {
+    if (xs[i]+ws[i] <= left+L.chips.v || xs[i] >= end+L.chips.v)
+      continue;
+    uint32_t ink = i != selected ? WHITE_A(240) : focused ? ACC_FG : BLACK_A(228);
+    text_draw(names[i], xs[i]+ws[i]/2, y-text_line_height(21)/2, 21, 550, ink, 0, ws[i]-24, ALIGN_CENTER);
+  }
+  gfx_offset_pop();
   gfx_clip_pop();
 }
 static void schedule(const Shows *e, const Show *s, time_t now) {
@@ -615,6 +646,47 @@ static void schedule(const Shows *e, const Show *s, time_t now) {
     hit_act(x, 696, w, 300, detail_action, 2, 0);
   }
 }
+static const char *action_label(int i, int saved) {
+  return !i ? T("Watch live") : saved ? T("Remove from favourites") : T("Add to favourites");
+}
+static void action_focus(int i, int unused) {
+  (void)unused;
+  if (L.pane == 3) {
+    topnav_leave();
+    L.action = i;
+  }
+}
+static void channel_actions_tick(const Item *it, float dt) {
+  int saved = lib_has(it->id), instant = app_motion_reduced();
+  double now = app_now();
+  float x = 0;
+  fpill_tick(&L.button, dt);
+  nudge_tick(&L.nudge, dt);
+  for (int i = 0; i < 2; i++) {
+    float width = text_width(action_label(i, saved), 26, 600, 0);
+    x = action_tick(&L.actions[i], &L.button, x, width, L.action == i, now, dt, instant);
+  }
+}
+static void channel_actions(const Item *it) {
+  int saved = lib_has(it->id);
+  float nx = nudge_x(&L.nudge);
+  gfx_offset_push(48, 488);
+  gfx_offset_push(nx, 0);
+  fpill_draw(&L.button, -1, .96f);
+  gfx_offset_pop();
+  for (int i = 0; i < 2; i++) {
+    const TitleAction *b = &L.actions[i];
+    const char *label = action_label(i, saved);
+    float w = b->f ? action_width(text_width(label, 26, 600, 0)) : ACTION_SIZE;
+    if (L.pane == 3)
+      hit_add(b->x.v, 0, w, ACTION_SIZE, action_focus, detail_action, i, 0);
+    uint32_t base = !i ? acc_a(.55f) : saved ? acc_a(.40f) : WHITE_A(46);
+    action_draw(b, b->x.v + (b->f ? nx : 0), 0, 0, base, i ? "g_star" : "play", label, 1);
+  }
+  if (L.pane == 3 && !topNav.active)
+    a11y_focus(action_label(L.action, saved));
+  gfx_offset_pop();
+}
 static void details(const Item *it, const Shows *e, const Show *s) {
   icon_draw("k_left", 46, 116, 24, WHITE_A(220));
   text_draw(T("Back"), 84, 112, 22, 500, WHITE_A(220), 0, 420, ALIGN_LEFT);
@@ -629,21 +701,7 @@ static void details(const Item *it, const Shows *e, const Show *s) {
   if (!*desc && s)
     desc = T1("On now: {name}", "name", s->title);
   text_draw(desc, 48, 425, 28, 450, WHITE_A(225), 0, px-100, ALIGN_LEFT);
-  int saved = lib_has(it->id);
-  const char *watch = T("Watch live");
-  float w = text_width(watch, 29, 650, 0)+114;
-  for (int i = 0; i < 2; i++) {
-    float x = i ? 64+w : 48, bw = i ? 76 : w;
-    int lit = i == L.action;
-    uint32_t ink = lit ? BLACK_A(234) : WHITE_A(245);
-    gfx_rrect(x, 488, bw, 76, 38, WHITE_A(lit ? 247 : 35));
-    icon_draw(i ? "g_star" : "play", x+(i ? 22 : 36), 510, 32, ink);
-    if (!i)
-      text_draw(watch, x+82, 526-text_line_height(29)/2, 29, 650, ink, 0, w-98, ALIGN_LEFT);
-    hit_act(x, 488, bw, 76, detail_action, i, 0);
-  }
-  text_draw(saved ? T("In favourites") : T("Add to favourites"), 156+w, 526-text_line_height(24)/2,
-            24, 450, WHITE_A(207), 0, 660, ALIGN_LEFT);
+  channel_actions(it);
   schedule(e, s, time(NULL));
 }
 static void channel_page(const LiveRow *r, int col, time_t now) {
@@ -842,6 +900,9 @@ void livelist_tick(float dt) {
   tween_tick(&L.reveal, dt);
   tween_tick(&L.detail, dt);
   tween_tick(&L.chips, dt);
+  fpill_tick(&L.category, dt);
+  if (L.pane == 3 && col >= 0 && col < n)
+    channel_actions_tick(&r.items[col], dt);
   L.row = row;
   int nfit = rows_fit(list_top(), chH);
   glide(&L.chTop, scroll_for(fresh ? 0 : L.chTop.to, col, n, nfit), fresh);
