@@ -9,13 +9,13 @@
 
 | Plataforma | Arquivo e instalação |
 | --- | --- |
-| LG webOS 3+ | [IPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_arm.ipk) para o modo desenvolvedor ou use o Homebrew Channel |
-| Android TV e Google TV, Android 7+ | [APK universal](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_android.apk) para ARM de 32 ou 64 bits |
-| Android TV com sistema de 64 bits | [APK ARM64](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_android-arm64.apk) |
-| Fire TV com Fire OS 6+ ou TV box de 32 bits | [APK ARMv7](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_android-armv7.apk). Aparelhos com Vega OS não instalam APKs |
-| Samsung Tizen 4+ · experimental | [TPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_tizen-beta.tpk) para o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) em modo desenvolvedor |
-| Apple TV com tvOS 15+ | [IPA](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_tvos.ipa) para assinar com sua conta Apple e instalar por sideload |
-| Windows x64 | [Instalador](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_windows_setup.exe) ou [ZIP portátil](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.16/io.github.sllinter.lumimtv_3.3.16_windows_portable.zip) |
+| LG webOS 3+ | [IPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_arm.ipk) para o modo desenvolvedor ou use o Homebrew Channel |
+| Android TV e Google TV, Android 7+ | [APK universal](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_android.apk) para ARM de 32 ou 64 bits |
+| Android TV com sistema de 64 bits | [APK ARM64](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_android-arm64.apk) |
+| Fire TV com Fire OS 6+ ou TV box de 32 bits | [APK ARMv7](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_android-armv7.apk). Aparelhos com Vega OS não instalam APKs |
+| Samsung Tizen 4+ · experimental | [TPK](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_tizen-beta.tpk) para o [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) em modo desenvolvedor |
+| Apple TV com tvOS 15+ | [IPA](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_tvos.ipa) para assinar com sua conta Apple e instalar por sideload |
+| Windows x64 | [Instalador](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_windows_setup.exe) ou [ZIP portátil](https://github.com/Sllinter/Lumim-TV/releases/download/v3.3.17/io.github.sllinter.lumimtv_3.3.17_windows_portable.zip) |
 
 **LG com Homebrew Channel** — adicione o endereço abaixo como repositório nas configurações do Homebrew Channel e procure Lumim TV.
 
@@ -25,11 +25,12 @@ https://raw.githubusercontent.com/Sllinter/Lumim-TV/main/webos/apps.json
 
 ## TV ao vivo no controle remoto
 
-A página usa as mesmas fileiras, o foco e as animações da Home. Quando houver programação, você verá o que passa agora e a seguir.
+A grade de canais usa a rolagem e as animações da Home. Cada cartão mostra o canal e, quando a fonte oferece programação, o título e o progresso do programa atual.
 
-- **← →** percorrem os canais. **↑ ↓** mudam de fileira.
-- **OK** abre os detalhes do canal. **Play** inicia a reprodução direto da fileira.
-- **Segure OK** sobre um canal e escolha o guia ou use o **botão azul** para abrir a programação completa.
+- Use **← →** para percorrer os canais e **↑ ↓** para mudar de fileira.
+- Pressione **↑** na primeira fileira para escolher uma categoria. Confirme com **OK** ou **↓**. Escolha **Todas** para ver as outras fileiras novamente.
+- Pressione **OK** em um canal para ver os detalhes e até três horários do guia. Escolha **Assistir ao vivo** ou use **→** e **OK** para alterar o favorito. **Voltar** retorna à grade.
+- Use **Play** na grade para assistir diretamente. Para abrir o guia completo, pressione **↓** nos detalhes ou use o botão azul na grade. O guia também está no menu de segurar **OK**.
 
 Na tela de login, use **↑** para chegar ao seletor e **→** para escolher **Nuvio**. Siga as instruções na TV.
 
@@ -55,7 +56,7 @@ O Lumim TV usa uma pasta própria. Na primeira abertura, configure a conta e as 
 | Voltar | B | Esc |
 | Assistir direto ao canal selecionado | Start | Tecla de reprodução |
 
-![TV ao vivo no layout clássico da Home](docs/channel.png)
+![Detalhes do canal com favoritos e três horários do guia](docs/channel.png)
 
 ## Atualizações no Windows
 
